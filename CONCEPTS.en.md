@@ -70,3 +70,64 @@ Solution. Edit `index.html` so it reads `<div id="boutique"></div>`, and `src/ma
 and Vue logs a warning in the console: the page stays blank and no exception is thrown. If only
 `main.js` is changed, the result is the same, since the selector matches nothing. The mount point
 is a contract between two files, and both sides have to agree.
+
+
+## 02 Template, interpolation and attribute binding
+
+### The problem
+
+Data lives in JavaScript, the page is HTML. Without a framework the two are joined by hand:
+`document.querySelector`, then `textContent`, then `setAttribute`, repeated for every value and
+repeated again every time a value changes. The code that describes the interface ends up scattered
+across event handlers, and reading the HTML no longer tells you what will actually be displayed.
+
+### The idea
+
+In a Vue template a value is inserted with double curly braces, and an attribute is computed with
+`v-bind`, usually written with its colon shorthand. Inside the braces the content is a JavaScript
+expression, not just a variable name, so formatting can happen in place. Anything declared at the
+top level of `<script setup>` is visible in the template, with no `return` statement and no
+`data()` method to write.
+
+### In this project
+
+`src/App.vue` declares three plain constants: `nomBoutique`, `devise` and the
+`produitVedette` object with `nom`, `prix`, `image`, `description` and `enPromotion`. They are not
+reactive yet, and that is deliberate. Step 05 introduces reactivity once interpolation is
+understood.
+
+The template shows the shop name with `{{ nomBoutique }}` and the price with an expression,
+`{{ produitVedette.prix.toFixed(2) }} {{ devise }}`, which produces `79.90 EUR` instead of the raw
+`79.9`. The image uses the bound form, `:src="produitVedette.image"` and
+`:alt="produitVedette.nom"`, and the card also receives `:title="produitVedette.nom"`.
+
+Classes get a specific treatment. `:class="{ promo: produitVedette.enPromotion }"` adds the `promo`
+class only when the flag is true, so no string concatenation is needed. The static `class="carte"`
+and the dynamic `:class` coexist on the same element and Vue merges them. The scoped style defines
+`.carte`, `.prix` and `.promo`, the last one adding a coloured border and a badge through
+`.promo .prix::after`.
+
+### Common mistake
+
+Writing `src="produitVedette.image"` without the colon. The browser then looks for a file literally
+named `produitVedette.image` and the image breaks. The colon is what turns an attribute value into
+an expression to evaluate. The mirror mistake is `:alt="{{ produitVedette.nom }}"`. Braces belong
+to text content, never inside an attribute that is already bound.
+
+### Exercise
+
+Add a `stock` property set to `0` on `produitVedette` and display `Rupture de stock` next to the
+price, using only interpolation and `v-bind`, with no other directive.
+
+Solution. Add `stock: 0` to the object, then use a ternary inside the braces and a bound class:
+
+```html
+<p class="prix">{{ produitVedette.prix.toFixed(2) }} {{ devise }}</p>
+<p :class="{ epuise: produitVedette.stock === 0 }">
+  {{ produitVedette.stock === 0 ? 'Rupture de stock' : 'En stock' }}
+</p>
+```
+
+This works, but the expression is already long, and a second condition such as a low stock warning
+would make it unreadable. That limit is the reason `v-if` exists, and step 04 replaces this ternary
+with it.

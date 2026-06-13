@@ -4,7 +4,7 @@ Tick a step once its branch is checked out, the code is understood and the exerc
 [CONCEPTS.en.md](./CONCEPTS.en.md) is done. The steps are meant to be followed in order.
 
 - [x] step-01-initialisation-vite-vue : hand written Vite and Vue 3 skeleton (package.json, vite.config.js, index.html, main.js, App.vue, main.css)
-- [ ] step-02-template-interpolation-et-v-bind : displays a featured product with mustache interpolation and attribute binding through v-bind
+- [x] step-02-template-interpolation-et-v-bind : displays a featured product with mustache interpolation and attribute binding through v-bind
 - [ ] step-03-liste-de-produits-v-for : moves the data to src/data/produits.js and renders six cards in a grid with v-for and :key
 - [ ] step-04-affichage-conditionnel-v-if : shows stock levels with v-if, v-else-if and v-else, and hides descriptions with v-show
 - [ ] step-05-etat-reactif-ref-et-reactive : replaces the fixed constants with reactive state, ref for single values and reactive for the preferences object

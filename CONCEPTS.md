@@ -90,3 +90,78 @@ createApp({
 Une page peut heberger plusieurs applications Vue. Chacune a son propre element de montage, sa
 propre configuration et ses propres plugins: rien n'est partage entre elles, ce qui rend visible
 le fait que `createApp` cree une instance et non un singleton global.
+
+
+## 02 Interpolation et liaison d'attributs
+
+### Le probleme
+
+Les donnees vivent dans le script, l'affichage dans le template. Il faut un moyen de faire
+passer les unes dans l'autre, et ce moyen n'est pas le meme selon l'endroit vise: afficher un
+prix entre deux balises n'a rien a voir avec remplir l'attribut `src` d'une image. Ecrire
+`src="produitVedette.image"` produit une requete vers un fichier reellement nomme
+`produitVedette.image`, ce qui echoue silencieusement.
+
+### Le principe
+
+Deux mecanismes se partagent le travail. Les moustaches `{{ }}` inserent du texte dans le
+contenu d'un element et acceptent n'importe quelle expression JavaScript, pas seulement un nom
+de variable. La directive `v-bind`, presque toujours ecrite sous sa forme raccourcie `:`, evalue
+son expression et en met le resultat dans l'attribut.
+
+`:class` accepte en plus un objet dont les cles sont des noms de classes et les valeurs des
+conditions: la classe est ajoutee quand la valeur est vraie. Cela evite de concatener des
+chaines de classes a la main.
+
+Avec `<script setup>`, tout ce qui est declare a la racine du bloc est automatiquement visible
+dans le template. Il n'y a ni `return`, ni `data()`, ni liste a tenir a jour.
+
+### Dans le projet
+
+`src/App.vue` est le seul fichier modifie. Le script declare trois constantes
+JavaScript ordinaires, sans reactivite: `nomBoutique`, `devise` et l'objet `produitVedette` avec
+ses champs `nom`, `prix`, `image`, `description` et `enPromotion`.
+
+Le template les consomme des deux facons:
+
+```html
+<article
+  class="carte"
+  :class="{ promo: produitVedette.enPromotion }"
+  :title="produitVedette.nom"
+>
+  <img :src="produitVedette.image" :alt="produitVedette.nom" />
+  <p class="prix">{{ produitVedette.prix.toFixed(2) }} {{ devise }}</p>
+</article>
+```
+
+L'appel a `toFixed(2)` dans les moustaches montre qu'une expression est acceptee. La classe
+`promo` reste ecrite en dur dans `class`, tandis que `:class` ajoute conditionnellement le
+badge defini par `.promo .prix::after` dans le `<style scoped>`.
+
+Ces donnees sont encore figees: aucune modification n'est possible, aucun evenement n'est
+branche. La reactivite arrive a l'etape 05.
+
+### Piege courant
+
+Confondre `class` et `:class` sur le meme element est courant mais sans danger: Vue fusionne les
+deux. Le vrai piege est d'oublier les deux points, comme dans `title="produitVedette.nom"`, qui
+affiche la chaine litterale au survol. Second piege, glisser une instruction plutot qu'une
+expression dans les moustaches: `{{ if (prix > 50) ... }}` est invalide, il faut un ternaire.
+
+### Exercice
+
+Afficher sous le prix la mention `Livraison offerte` uniquement lorsque le prix depasse 50,
+sans ajouter de champ a l'objet et sans utiliser de directive conditionnelle.
+
+Solution.
+
+```html
+<p class="livraison">
+  {{ produitVedette.prix > 50 ? 'Livraison offerte' : 'Livraison : 4,90 EUR' }}
+</p>
+```
+
+Le ternaire est une expression, donc utilisable dans les moustaches. Cette forme convient pour
+un texte court a deux branches. Des que la condition porte sur un bloc entier de balises, la
+directive `v-if` de l'etape 04 est plus lisible.
