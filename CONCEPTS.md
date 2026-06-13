@@ -1,0 +1,92 @@
+# Concepts
+
+Ce document rassemble les notions abordees par le projet. Chaque section correspond a une etape
+du parcours et porte le meme numero que la branche associee, de 01 a 17. Les sections sont
+ajoutees au fil de la progression et supposent connues celles qui les precedent.
+
+Chaque section suit la meme trame: le probleme concret rencontre, le principe Vue qui y repond,
+son application dans le code livre a cette etape, un piege frequent, puis un exercice suivi de
+sa solution.
+
+La version anglaise de ce document est [CONCEPTS.en.md](./CONCEPTS.en.md).
+
+## 01 Structure minimale d'un projet Vue 3 avec Vite
+
+### Le probleme
+
+Un projet Vue moderne ne se resume pas a une balise `script` qui charge le framework. Le code
+s'ecrit en composants monofichiers, une syntaxe que le navigateur ne comprend pas: il faut donc
+un outil qui traduise ces fichiers avant de les servir. Passer par un generateur de projet
+donne une arborescence qui fonctionne mais dont on ignore le role de chaque fichier, et le
+moindre reglage devient une devinette.
+
+### Le principe
+
+Vite sert le code source sous forme de modules ES pendant le developpement, sans etape de
+regroupement prealable, puis produit un bundle optimise pour la production. Il ne sait rien de
+Vue par defaut: c'est le plugin `@vitejs/plugin-vue` qui decoupe un fichier `.vue` en ses trois
+blocs `script`, `template` et `style`.
+
+Le point d'entree est declare dans `index.html` par une balise `script type="module"`, et non
+dans un fichier de configuration. L'application elle-meme se cree en deux temps: `createApp`
+construit une instance, `mount` l'attache a un element existant du DOM. La separation laisse la
+place a l'installation de plugins entre les deux, ce dont profiteront les etapes 14 et 15.
+
+### Dans le projet
+
+Sept fichiers composent la branche, tous ecrits a la main.
+
+`package.json` declare le nom `catalogue-produits`, `"type": "module"`, les trois
+scripts `dev`, `build` et `preview`, la dependance `vue` en `^3.4.21` et les deux dependances de
+developpement `@vitejs/plugin-vue` et `vite`.
+
+`vite.config.js` tient en trois lignes utiles:
+
+```js
+export default defineConfig({
+  plugins: [vue()]
+})
+```
+
+`index.html` contient `<div id="app"></div>`, laisse volontairement vide puisque
+Vue en remplacera le contenu, et `<script type="module" src="/src/main.js"></script>`.
+
+`src/main.js` fait `createApp(App).mount('#app')` apres avoir importe
+`./assets/main.css`.
+
+`src/App.vue` contient un bloc `<script setup>` encore vide, un `<header>` avec le
+titre, un `<main>` avec un paragraphe d'accueil, et un `<style scoped>` pour la mise en page.
+
+`src/assets/main.css` porte le reset, les variables CSS sur `:root`
+(`--couleur-principale`, `--couleur-fond`, `--couleur-texte`, `--rayon-bordure`, `--ombre`) et la
+typographie du `body`. Importe depuis `main.js`, il est global, contrairement aux blocs scoped.
+
+`.gitignore` est le septieme fichier. Il exclut `node_modules`, `dist`, le
+cache `.vite`, les fichiers `*.local`, `.DS_Store` et `.env`, c'est-a-dire tout ce qu'une
+installation de dependances ou une compilation regenerent a l'identique.
+
+### Piege courant
+
+Oublier `plugins: [vue()]` dans `vite.config.js`. Le serveur demarre sans se plaindre, mais le
+premier import d'un fichier `.vue` echoue avec un message obscur sur un caractere inattendu:
+Vite a servi le fichier tel quel, comme si c'etait du JavaScript. Le second piege est de placer
+du contenu HTML dans `<div id="app">`, contenu que `mount` efface au premier rendu.
+
+### Exercice
+
+Ajouter au projet un second point de montage: un `<div id="entete-secondaire"></div>` dans
+`index.html`, et y monter une seconde application Vue minimale affichant un texte fixe.
+
+Solution.
+
+```js
+import { createApp, h } from 'vue'
+
+createApp({
+  render: () => h('p', 'Deuxieme application montee independamment.')
+}).mount('#entete-secondaire')
+```
+
+Une page peut heberger plusieurs applications Vue. Chacune a son propre element de montage, sa
+propre configuration et ses propres plugins: rien n'est partage entre elles, ce qui rend visible
+le fait que `createApp` cree une instance et non un singleton global.

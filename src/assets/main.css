@@ -1,0 +1,38 @@
+/* Ce fichier est importe depuis main.js et non depuis un composant : les regles
+   qu'il contient sont donc globales, contrairement aux blocs <style scoped>. */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body,
+h1,
+h2,
+h3,
+p,
+ul,
+figure {
+  margin: 0;
+  padding: 0;
+}
+
+/* Les variables sont posees sur :root pour rester accessibles depuis n'importe quel
+   composant, y compris dans un style scoped. C'est la seule facon simple de partager
+   une palette sans framework CSS. */
+:root {
+  --couleur-principale: #2c5f8d;
+  --couleur-fond: #f4f6f8;
+  --couleur-texte: #24303c;
+  --rayon-bordure: 8px;
+  --ombre: 0 1px 3px rgba(0, 0, 0, 0.15);
+}
+
+body {
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
+  background-color: var(--couleur-fond);
+  color: var(--couleur-texte);
+}
