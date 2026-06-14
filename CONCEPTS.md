@@ -243,3 +243,79 @@ Solution.
 `Set` elimine les doublons, le spread le reconvertit en tableau iterable par `v-for`. La cle est
 ici la chaine elle-meme, qui est bien unique. Ce calcul dans le template fonctionne mais sera
 refait a chaque rendu: l'etape 08 montrera comment le mettre en cache avec `computed`.
+
+
+## 04 Affichage conditionnel avec v-if et v-show
+
+### Le probleme
+
+Toutes les cartes se ressemblent alors que les produits n'ont pas le meme etat: certains sont en
+rupture, d'autres presque epuises. Le stock est deja dans les donnees mais n'apparait nulle part.
+Il faut donc afficher un bloc different selon une condition, et decider si l'element absent doit
+disparaitre du document ou seulement de l'ecran.
+
+### Le principe
+
+`v-if` cree ou detruit reellement l'element et ses enfants. Quand la condition est fausse, rien
+n'existe dans le DOM. Les directives `v-else-if` et `v-else` prolongent la chaine et doivent
+suivre immediatement leur `v-if`, sans element intercale, faute de quoi Vue signale une erreur.
+
+`v-show` rend toujours l'element et se contente de basculer `display: none`. Le cout est donc
+paye une fois au rendu initial, puis chaque bascule est gratuite.
+
+La regle de choix tient en une phrase: `v-show` quand on alterne souvent sur un element leger,
+`v-if` quand la condition change peu ou que le sous-arbre est cher a construire. `v-show` ne
+fonctionne pas avec `template` ni avec `v-else`.
+
+### Dans le projet
+
+`src/App.vue` est le seul fichier modifie. Chaque carte recoit un bandeau a trois
+branches:
+
+```html
+<p v-if="produit.stock === 0" class="stock-rupture">Rupture de stock</p>
+<p v-else-if="produit.stock <= 2" class="stock-faible">
+  Derniers exemplaires : {{ produit.stock }}
+</p>
+<p v-else class="stock-ok">En stock</p>
+```
+
+L'ordre compte: la branche `<= 2` viendrait aussi bien pour un stock de 0, mais elle n'est
+evaluee que si la premiere est fausse.
+
+La carte elle-meme est grisee par `:class="{ indisponible: produit.stock === 0 }"`, dont la
+regle `.indisponible` reduit l'opacite dans le `<style scoped>`.
+
+Au-dessus de la grille, `<p v-if="produits.length === 0">Aucun produit disponible pour le
+moment.</p>` couvre le cas de la liste vide. Il ne s'affiche jamais avec les donnees livrees,
+mais l'etape 08 le fera vivre lorsque la recherche ne retournera rien.
+
+Enfin, `const afficherDescriptions = true` pilote `v-show="afficherDescriptions"` sur le
+paragraphe de description. La constante est volontairement figee: elle deviendra reactive a
+l'etape 05, et c'est a ce moment que la difference entre les deux directives sera observable.
+
+### Piege courant
+
+Poser `v-if` et `v-for` sur le meme element. Dans Vue 3, `v-if` a la priorite et s'evalue avant
+que la variable de boucle existe: `<li v-for="p in produits" v-if="p.stock > 0">` provoque une
+erreur de variable indefinie. La solution est de deplacer le `v-if` sur un `<template>`
+interieur, ou mieux, de filtrer la liste en amont comme le fera l'etape 08.
+
+### Exercice
+
+Afficher un badge `Nouveaute` sur les cartes dont l'identifiant est superieur a 4, en utilisant
+un `<template>` pour ne pas ajouter de balise supplementaire dans le DOM.
+
+Solution.
+
+```html
+<template v-if="produit.id > 4">
+  <span class="badge-nouveaute">Nouveaute</span>
+  <span class="badge-detail">Arrive cette semaine</span>
+</template>
+```
+
+`<template>` porte la directive sans laisser de trace dans le document rendu: les deux `span`
+apparaissent comme freres directs de leur parent. C'est le seul moyen d'appliquer un `v-if` ou
+un `v-for` a un groupe d'elements sans introduire de conteneur artificiel, et cette balise
+n'accepte pas `v-show`.

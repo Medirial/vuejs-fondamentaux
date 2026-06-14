@@ -197,3 +197,73 @@ Solution. `v-for` accepts a second parameter, the index:
 The key still comes from `produit.id`, not from `index`. The index is fine for display, since it
 describes a position on screen. It is not fine as an identity, since it says nothing about the item
 itself.
+
+
+## 04 Conditional rendering with v-if and v-show
+
+### The problem
+
+A product card must not say the same thing whether eight units are available, two are left, or none
+at all. Expressing that with ternaries inside interpolation, as step 02 ended up doing, stops
+working as soon as there are three cases: the expression grows, the CSS class it should also switch
+cannot be expressed on the same line, and the template becomes unreadable. Rendering also has to
+handle the empty case, when there is nothing at all to display.
+
+### The idea
+
+Vue offers two mechanisms that look alike and are not. `v-if`, with its companions `v-else-if` and
+`v-else`, decides whether an element is created at all: when the condition is false the element is
+absent from the DOM. `v-show` always renders the element and only toggles `display: none`. The
+first is right when a branch is rarely taken or expensive to render, the second when the same
+element is shown and hidden repeatedly.
+
+### In this project
+
+`src/App.vue` adds a stock banner inside the loop, using the three branch form:
+
+```html
+<p v-if="produit.stock === 0" class="stock-rupture">Rupture de stock</p>
+<p v-else-if="produit.stock <= 2" class="stock-faible">
+  Derniers exemplaires : {{ produit.stock }}
+</p>
+<p v-else class="stock-ok">En stock</p>
+```
+
+The same condition also drives the card appearance through
+`:class="{ indisponible: produit.stock === 0 }"`, and the `.indisponible` rule lowers the opacity.
+Above the grid, `<p v-if="produits.length === 0">` covers the empty catalogue case, which never
+happens with the static data but will happen in step 16 while the request is in flight.
+
+The description paragraph uses the other directive,
+`<p v-show="afficherDescriptions" class="description">`, driven by a constant still hardcoded to
+`true` in `<script setup>`. Inspecting the page with the browser tools makes the difference
+concrete: the hidden description is still in the DOM with an inline `display: none`, while the two
+unused stock branches are simply not there. `src/data/produits.js` is untouched by this step.
+
+### Common mistake
+
+Inserting an element between `v-if` and `v-else`. The branches must be immediate siblings; a
+comment is tolerated, an element is not, and Vue reports that `v-else` has no matching `v-if`. The
+second mistake is putting `v-if` and `v-for` on the same element. Their precedence is not what most
+people expect, and the readable fix is to move the condition to a wrapping `<template v-if>` or,
+better, to filter the list before rendering it, which is what step 08 does with `computed`.
+
+### Exercise
+
+Add a third state to the banner, `Stock limite` for a quantity between 3 and 4, without touching
+the existing branches other than by inserting one line.
+
+Solution. Order matters, because the first matching branch wins. The new condition has to come
+after the `<= 2` test, otherwise it would never be reached for a stock of 1 or 2:
+
+```html
+<p v-if="produit.stock === 0" class="stock-rupture">Rupture de stock</p>
+<p v-else-if="produit.stock <= 2" class="stock-faible">
+  Derniers exemplaires : {{ produit.stock }}
+</p>
+<p v-else-if="produit.stock <= 4" class="stock-limite">Stock limite</p>
+<p v-else class="stock-ok">En stock</p>
+```
+
+Placing the new test first would swallow the low stock case, since `1 <= 4` is also true. A
+`v-if` chain is read from top to bottom, exactly like an `if` chain in JavaScript.
