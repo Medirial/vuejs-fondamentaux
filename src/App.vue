@@ -1,16 +1,8 @@
 <script setup>
-// De simples constantes JavaScript suffisent ici. Tout ce qui est declare a la racine
-// de <script setup> est automatiquement visible dans le template, sans return ni data().
+import { produits } from './data/produits.js'
+
 const nomBoutique = 'Boutique Vue'
 const devise = 'EUR'
-
-const produitVedette = {
-  nom: 'Casque audio sans fil',
-  prix: 79.9,
-  image: 'https://picsum.photos/seed/casque/400/260',
-  description: 'Reduction de bruit active, autonomie de 30 heures.',
-  enPromotion: true
-}
 </script>
 
 <template>
@@ -19,26 +11,20 @@ const produitVedette = {
   </header>
 
   <main class="contenu">
-    <!-- :class avec un objet : la classe promo est ajoutee seulement si la valeur est vraie.
-         Pratique, car on n'a pas a concatener des chaines de classes a la main. -->
-    <article
-      class="carte"
-      :class="{ promo: produitVedette.enPromotion }"
-      :title="produitVedette.nom"
-    >
-      <!-- Sans les deux points, src="produitVedette.image" chercherait un fichier
-           nomme litteralement produitVedette.image. Le : dit a Vue d'evaluer l'expression. -->
-      <img :src="produitVedette.image" :alt="produitVedette.nom" />
+    <div class="grille">
+      <!-- :key doit etre une valeur stable et unique, d'ou l'usage de produit.id.
+           Sans elle, Vue reutilise les noeuds existants dans le desordre des qu'on
+           filtrera ou triera la liste, et l'affichage se desynchronise des donnees. -->
+      <article v-for="produit in produits" :key="produit.id" class="carte" :title="produit.nom">
+        <img :src="produit.image" :alt="produit.nom" />
 
-      <div class="carte-corps">
-        <h2>{{ produitVedette.nom }}</h2>
-        <p class="description">{{ produitVedette.description }}</p>
-
-        <!-- Les moustaches acceptent une expression JavaScript, pas seulement un nom
-             de variable. On garde tout de meme les expressions courtes et lisibles. -->
-        <p class="prix">{{ produitVedette.prix.toFixed(2) }} {{ devise }}</p>
-      </div>
-    </article>
+        <div class="carte-corps">
+          <h2>{{ produit.nom }}</h2>
+          <p class="description">{{ produit.description }}</p>
+          <p class="prix">{{ produit.prix.toFixed(2) }} {{ devise }}</p>
+        </div>
+      </article>
+    </div>
   </main>
 </template>
 
@@ -60,8 +46,15 @@ const produitVedette = {
   padding: 2rem 1.5rem;
 }
 
+/* auto-fill plus minmax evite d'ecrire des media queries : la grille cree autant de
+   colonnes que la largeur le permet, chacune faisant au minimum 220px. */
+.grille {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 1.2rem;
+}
+
 .carte {
-  max-width: 400px;
   background-color: #ffffff;
   border: 1px solid #dde3e9;
   border-radius: var(--rayon-bordure);
@@ -72,7 +65,7 @@ const produitVedette = {
 .carte img {
   display: block;
   width: 100%;
-  height: 180px;
+  height: 160px;
   object-fit: cover;
 }
 
@@ -81,7 +74,7 @@ const produitVedette = {
 }
 
 .carte-corps h2 {
-  font-size: 1.1rem;
+  font-size: 1.05rem;
 }
 
 .description {
@@ -94,21 +87,5 @@ const produitVedette = {
   margin-top: 0.8rem;
   font-weight: 700;
   color: var(--couleur-principale);
-}
-
-.promo {
-  border-color: #d97706;
-  border-width: 2px;
-}
-
-.promo .prix::after {
-  content: 'Promotion';
-  display: inline-block;
-  margin-left: 0.5rem;
-  padding: 0.1rem 0.4rem;
-  border-radius: var(--rayon-bordure);
-  background-color: #d97706;
-  color: #ffffff;
-  font-size: 0.75rem;
 }
 </style>

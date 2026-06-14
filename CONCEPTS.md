@@ -165,3 +165,81 @@ Solution.
 Le ternaire est une expression, donc utilisable dans les moustaches. Cette forme convient pour
 un texte court a deux branches. Des que la condition porte sur un bloc entier de balises, la
 directive `v-if` de l'etape 04 est plus lisible.
+
+
+## 03 Rendu de liste avec v-for et key
+
+### Le probleme
+
+Une boutique n'affiche pas un produit mais une collection, dont la taille varie. Recopier la
+carte de l'etape 02 autant de fois qu'il y a d'articles est impossible a maintenir, et le nombre
+d'articles n'est pas connu au moment ou l'on ecrit le template. Il faut decrire une seule fois
+la forme d'une carte et laisser le framework la repeter.
+
+### Le principe
+
+La directive `v-for` s'ecrit sur l'element a repeter, pas sur son conteneur:
+`v-for="produit in produits"` cree une instance de cet element par entree du tableau. La
+variable declaree est locale a l'element et a ses descendants.
+
+L'attribut `:key` accompagne obligatoirement un `v-for`. Il donne a Vue une identite stable pour
+chaque element rendu, ce qui lui permet de retrouver quel noeud du DOM correspond a quelle
+donnee quand la liste change d'ordre ou de taille. L'identifiant metier est le bon candidat.
+
+Sortir les donnees du composant dans un module dedie prepare la suite: le jour ou elles
+viendront d'un serveur, seul ce module changera. C'est exactement ce qui se produira a
+l'etape 16.
+
+### Dans le projet
+
+`src/data/produits.js` exporte une constante nommee:
+
+```js
+export const produits = [
+  { id: 1, nom: 'Casque audio sans fil', prix: 79.9, image: '...', description: '...', categorie: 'audio', stock: 5 },
+  ...
+]
+```
+
+Six objets y sont declares, repartis entre les categories `audio`, `ecrans` et `accessoires`.
+Les stocks vont de 0 (Ecran portable 15 pouces) a 8 (Clavier mecanique compact), avec un article
+a 2 (Enceinte nomade). Ces valeurs serviront des l'etape 04.
+
+`src/App.vue` importe `{ produits }`, supprime `produitVedette` et remplace la
+carte unique par une boucle:
+
+```html
+<article v-for="produit in produits" :key="produit.id" class="carte" :title="produit.nom">
+```
+
+Le contenu de la carte est celui de l'etape 02, avec `produit` a la place de `produitVedette`.
+Le `<style scoped>` gagne la classe `.grille`, une grille CSS en
+`repeat(auto-fill, minmax(220px, 1fr))` qui cree autant de colonnes que la largeur le permet,
+sans media query.
+
+### Piege courant
+
+Utiliser l'index comme cle, `:key="index"`, alors que la liste peut etre filtree, triee ou
+reordonnee. La cle designe alors une position et non un element: apres un tri, Vue croit que
+l'element numero 0 est reste le meme et se contente de changer son texte, ce qui casse tout etat
+local attache au noeud, comme le contenu d'un champ de saisie ou une case cochee. L'index reste
+acceptable pour une liste jamais reordonnee, ce qui sera le cas des lignes du panier.
+
+### Exercice
+
+Afficher au-dessus de la grille la liste des categories presentes, sans doublon, en une seule
+expression de template.
+
+Solution.
+
+```html
+<ul class="categories">
+  <li v-for="categorie in [...new Set(produits.map((p) => p.categorie))]" :key="categorie">
+    {{ categorie }}
+  </li>
+</ul>
+```
+
+`Set` elimine les doublons, le spread le reconvertit en tableau iterable par `v-for`. La cle est
+ici la chaine elle-meme, qui est bien unique. Ce calcul dans le template fonctionne mais sera
+refait a chaque rendu: l'etape 08 montrera comment le mettre en cache avec `computed`.
