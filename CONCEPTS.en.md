@@ -131,3 +131,69 @@ Solution. Add `stock: 0` to the object, then use a ternary inside the braces and
 This works, but the expression is already long, and a second condition such as a low stock warning
 would make it unreadable. That limit is the reason `v-if` exists, and step 04 replaces this ternary
 with it.
+
+
+## 03 Rendering a list with v-for
+
+### The problem
+
+A catalogue with a single product is a mockup. With six products, copying the card markup six times
+is already unmaintainable: a change to the price formatting has to be applied six times, and adding
+a seventh product means writing markup instead of adding data. What the interface really describes
+is a rule, one card per product, not six independent blocks.
+
+### The idea
+
+The `v-for` directive repeats an element for each entry of a collection, exposing the current item
+under the name given in the expression. Vue also asks for a `key`, a stable and unique identifier
+per item. The key is not decoration: it tells Vue which DOM node corresponds to which item when the
+list is filtered, sorted or reordered.
+
+### In this project
+
+`src/data/produits.js` exports `const produits`, an array of six objects with `id`,
+`nom`, `prix`, `image`, `description`, `categorie` (one of `audio`, `ecrans`, `accessoires`) and
+`stock`. Two stock values matter for the following steps: the portable screen is at `0` and the
+speaker at `2`. The shape of these objects is already the shape the whole application will
+manipulate, so when step 16 fetches remote data it only has to convert the API payload into this
+same shape.
+
+`src/App.vue` imports `{ produits }` from `./data/produits.js`, drops the `produitVedette` constant
+of step 02, and repeats the card:
+
+```html
+<article v-for="produit in produits" :key="produit.id" class="carte" :title="produit.nom">
+```
+
+Everything inside the loop is the markup of step 02 with `produit` in place of `produitVedette`:
+`:src`, `:alt`, the name, the description and the formatted price. The `nomBoutique` and `devise`
+constants are still there and still used.
+
+The scoped style adds the grid, with `display: grid`,
+`grid-template-columns: repeat(auto-fill, minmax(220px, 1fr))` and a gap, so the number of columns
+adapts to the width without a single media query.
+
+### Common mistake
+
+Using the loop index as key, `:key="index"`. It looks unique, and it is, but it is not stable: when
+the list is sorted, item positions change while the indexes stay `0, 1, 2`, so Vue believes nothing
+moved and reuses the nodes in place. The visible symptom is component state, such as a checked box
+or a focused input, sticking to the wrong row. Use the business identifier, `produit.id`, whenever
+one exists.
+
+### Exercise
+
+Display the position of each product in the catalogue, starting at 1, next to its name, without
+adding a field to the data file.
+
+Solution. `v-for` accepts a second parameter, the index:
+
+```html
+<article v-for="(produit, index) in produits" :key="produit.id" class="carte">
+  <h2>{{ index + 1 }}. {{ produit.nom }}</h2>
+</article>
+```
+
+The key still comes from `produit.id`, not from `index`. The index is fine for display, since it
+describes a position on screen. It is not fine as an identity, since it says nothing about the item
+itself.
