@@ -6,7 +6,7 @@ et que son exercice, decrit dans [CONCEPTS.md](./CONCEPTS.md), est fait.
 - [x] step-01-initialisation-vite-vue : ecrire a la main le squelette Vite, le point d'entree Vue 3 et le premier composant monofichier
 - [x] step-02-template-interpolation-et-v-bind : afficher des donnees du script avec les moustaches et lier des attributs avec v-bind
 - [x] step-03-liste-de-produits-v-for : sortir les donnees dans un module dedie et generer la grille de cartes avec v-for et key
-- [ ] step-04-affichage-conditionnel-v-if : afficher un bandeau de stock par v-if, v-else-if et v-else, et masquer la description avec v-show
+- [x] step-04-affichage-conditionnel-v-if : afficher un bandeau de stock par v-if, v-else-if et v-else, et masquer la description avec v-show
 - [ ] step-05-etat-reactif-ref-et-reactive : introduire ref pour les valeurs simples et reactive pour un groupe de preferences
 - [ ] step-06-evenements-et-methodes : brancher des boutons avec v-on, modifier l'etat depuis des fonctions et utiliser un modificateur
 - [ ] step-07-liaison-bidirectionnelle-v-model : lier une recherche, un tri et une case a cocher aux champs du formulaire avec v-model
