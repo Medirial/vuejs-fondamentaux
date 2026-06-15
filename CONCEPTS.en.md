@@ -412,3 +412,74 @@ In the template, next to the cart title:
 Note the two lines needed to keep the counter in sync, and note that forgetting the second one
 would leave the badge showing a stale number. This is precisely the fragility that `computed`
 removes in step 08.
+
+
+## 07 Two-way binding with v-model
+
+### The problem
+
+A form field holds a value the user controls, and the application holds a value it controls. Wiring
+them together by hand means two things at once: bind the field value from the state with `:value`,
+and write the state back from the event with `@input="recherche = $event.target.value"`. It is not
+hard, it is repetitive, and the details differ for each field type since a checkbox reports through
+`checked` and a select through its own value.
+
+### The idea
+
+`v-model` bundles the binding and the event into one attribute. On a text input it maps to `value`
+plus `input`, on a checkbox to `checked` plus `change`, on a select to the selected option. Two
+modifiers cover the common conversions: `.trim` strips leading and trailing whitespace before
+storing, and `.number` converts the string the DOM always produces into a number.
+
+### In this project
+
+`src/App.vue` adds two refs, `const recherche = ref('')` and
+`const triSelectionne = ref('nom')`, then a filter bar above the grid with four controls. The
+search field uses the trimming variant, since a trailing space typed by accident would otherwise
+make every search fail:
+
+```html
+<input id="recherche" type="search" v-model.trim="recherche" placeholder="Rechercher un produit" />
+```
+
+The select is bound with `v-model="triSelectionne"` and offers `nom`, `prix-croissant` and
+`prix-decroissant`. Two checkboxes follow, bound to properties of the reactive object rather than
+to refs. `v-model="preferences.afficherDescriptions"` replaces the toggle button of step 06
+together with its `basculerDescriptions` function, which is deleted, and
+`v-model="preferences.vueCompacte"` finally drives the flag declared in step 05, which no control
+had touched so far. Each control has an associated `<label>`.
+
+Below the bar, `<p v-if="recherche">Recherche en cours : {{ recherche }}</p>` makes the binding
+visible while typing. Filtering and sorting are not implemented yet and the grid still shows all
+six products. That gap is intentional: the binding is isolated first, and step 08 turns the two
+refs into an actual derived list.
+
+### Common mistake
+
+Combining `v-model` with a `:value` binding on the same element. `v-model` already sets `value`, so
+the two fight and the field either resets on every keystroke or stops updating. The other classic
+mistake is forgetting `.number` on a numeric input: `<input type="number" v-model="quantite">`
+stores `"3"`, and a later `quantite + 1` gives `"31"` instead of `4`.
+
+### Exercise
+
+Add a maximum price field and display the value it holds, making sure it is stored as a number.
+
+Solution. Declare the state, using `null` rather than `0` so that an empty field does not filter
+everything out:
+
+```js
+const prixMaximum = ref(null)
+```
+
+Then bind it with the numeric modifier:
+
+```html
+<label for="prix-max">Prix maximum</label>
+<input id="prix-max" type="number" min="0" v-model.number="prixMaximum" />
+<p v-if="prixMaximum !== null">Sous {{ prixMaximum }} {{ devise }}</p>
+```
+
+Typing `50` now stores the number `50`, which a comparison such as `produit.prix <= prixMaximum`
+can use directly. Without `.number`, that comparison would run on strings and rank `"100"` below
+`"9"`.

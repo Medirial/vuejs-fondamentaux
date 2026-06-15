@@ -490,3 +490,87 @@ function viderPanier() {
 Remplacer entierement `panier.value` fonctionne parce que c'est la propriete `value` qui est
 reaffectee, et non la ref elle-meme. La double mise a jour du compteur rappelle une derniere
 fois pourquoi cette duplication doit disparaitre.
+
+
+## 07 Liaison bidirectionnelle avec v-model
+
+### Le probleme
+
+Un champ de recherche doit refleter l'etat et, en sens inverse, mettre a jour l'etat quand
+l'utilisateur tape. Le faire a la main demande deux directives sur le meme element,
+`:value="recherche"` pour la descente et `@input="recherche = $event.target.value"` pour la
+remontee. C'est correct mais verbeux, et la formule change selon le type de champ: une case a
+cocher expose `checked`, un `select` a sa propre logique.
+
+### Le principe
+
+`v-model` combine les deux liaisons en une seule directive et choisit automatiquement la bonne
+propriete et le bon evenement selon l'element: `value` et `input` pour un champ texte, `checked`
+et `change` pour une case a cocher, la valeur selectionnee pour un `select`.
+
+Trois modificateurs completent la directive. `.trim` retire les espaces de debut et de fin avant
+d'ecrire dans l'etat, `.number` convertit la saisie en nombre, `.lazy` synchronise sur `change`
+plutot que sur chaque frappe.
+
+`v-model` fonctionne aussi bien sur une `ref` que sur un champ d'objet `reactive`, puisque
+l'expression est simplement une cible d'affectation.
+
+### Dans le projet
+
+`src/App.vue` ajoute deux refs, `const recherche = ref('')` et
+`const triSelectionne = ref('nom')`, et une barre de filtres au-dessus de la grille:
+
+```html
+<input id="recherche" type="search" v-model.trim="recherche" placeholder="Rechercher un produit" />
+
+<select id="tri" v-model="triSelectionne">
+  <option value="nom">Nom</option>
+  <option value="prix-croissant">Prix croissant</option>
+  <option value="prix-decroissant">Prix decroissant</option>
+</select>
+
+<input type="checkbox" v-model="preferences.afficherDescriptions" />
+
+<input type="checkbox" v-model="preferences.vueCompacte" />
+```
+
+Chaque champ a un `<label>` associe par `for` ou englobant, ce qui rend le formulaire utilisable
+au clavier et par les lecteurs d'ecran.
+
+La premiere case a cocher remplace le bouton `basculerDescriptions` de l'etape 06, dont la
+fonction est supprimee: `v-model` fait le meme travail sans une ligne de JavaScript. La seconde
+pilote `preferences.vueCompacte`, un champ declare a l'etape 05 qu'aucun controle ne touchait
+jusqu'ici. Toutes deux visent une propriete d'un objet `reactive` et non une `ref`, ce qui ne
+change rien a l'ecriture de la directive. La ligne
+`<p v-if="recherche" class="apercu-liaison">Recherche en cours : {{ recherche }}</p>` rend la
+liaison visible en direct.
+
+La grille affiche toujours `produits` en entier: filtrer et trier n'est pas encore fait, et cette
+limite est assumee. L'etape 08 la levera avec `computed`.
+
+### Piege courant
+
+Utiliser `v-model` sur une prop recue d'un parent. La directive genere une affectation, or les
+props sont en lecture seule: Vue affiche un avertissement et la modification est perdue au rendu
+suivant. Autre piege, oublier `.number` sur un champ numerique: `v-model="quantite"` avec un
+`<input type="number">` stocke la chaine `'3'`, et `quantite + 1` donne `'31'`.
+
+### Exercice
+
+Ajouter un filtre de prix maximum, lie a un champ numerique, dont la valeur soit un vrai nombre.
+
+Solution.
+
+```js
+const prixMaximum = ref(300)
+```
+
+```html
+<label for="prix-max">Prix maximum</label>
+<input id="prix-max" type="number" min="0" step="10" v-model.number="prixMaximum" />
+<p>Budget retenu : {{ prixMaximum + 10 }} EUR maximum avec la marge.</p>
+```
+
+Sans `.number`, l'expression `prixMaximum + 10` afficherait `30010` par concatenation de chaines.
+Le modificateur convertit la saisie en nombre au moment de l'ecriture dans la ref, ce qui evite
+d'avoir a appeler `Number()` partout ou la valeur est utilisee.

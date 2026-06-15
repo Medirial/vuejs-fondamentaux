@@ -10,15 +10,16 @@ const preferences = reactive({
   vueCompacte: false
 })
 
-// Ce compteur maintenu a la main a cote du tableau est un doublon fragile : si l'on
-// oublie de le mettre a jour quelque part, l'affichage ment. L'etape 08 le supprimera.
 const nombreArticles = ref(0)
 const panier = ref([])
 
+// Ces deux refs sont pilotees par les champs du formulaire grace a v-model.
+// Elles ne servent pas encore a filtrer, la grille affiche toujours tout : c'est
+// volontaire, on isole d'abord la liaison avant d'ajouter le calcul a l'etape 08.
+const recherche = ref('')
+const triSelectionne = ref('nom')
+
 function ajouterAuPanier(produit) {
-  // On pousse le produit tel quel dans le tableau. panier est une ref, donc .value ;
-  // en revanche push suffit, pas besoin de reaffecter panier.value pour que Vue voie
-  // le changement, car la ref enveloppe le tableau dans un proxy reactif.
   panier.value.push(produit)
   nombreArticles.value += 1
 }
@@ -27,26 +28,52 @@ function retirerDuPanier(index) {
   panier.value.splice(index, 1)
   nombreArticles.value -= 1
 }
-
-function basculerDescriptions() {
-  // preferences vient de reactive : pas de .value ici, on manipule directement le champ.
-  preferences.afficherDescriptions = !preferences.afficherDescriptions
-}
 </script>
 
 <template>
   <header class="entete">
     <h1>{{ nomBoutique }}</h1>
-
-    <div class="actions-entete">
-      <button type="button" @click="basculerDescriptions">
-        {{ preferences.afficherDescriptions ? 'Masquer' : 'Afficher' }} les descriptions
-      </button>
-      <span class="badge-panier">Panier : {{ nombreArticles }} article(s)</span>
-    </div>
+    <span class="badge-panier">Panier : {{ nombreArticles }} article(s)</span>
   </header>
 
   <main class="contenu">
+    <div class="filtres">
+      <div class="champ">
+        <label for="recherche">Rechercher</label>
+        <!-- .trim retire les espaces de debut et de fin avant d'ecrire dans la ref.
+             Sans lui, une recherche saisie avec un espace final ne trouverait rien. -->
+        <input
+          id="recherche"
+          type="search"
+          v-model.trim="recherche"
+          placeholder="Rechercher un produit"
+        />
+      </div>
+
+      <div class="champ">
+        <label for="tri">Trier par</label>
+        <select id="tri" v-model="triSelectionne">
+          <option value="nom">Nom</option>
+          <option value="prix-croissant">Prix croissant</option>
+          <option value="prix-decroissant">Prix decroissant</option>
+        </select>
+      </div>
+
+      <!-- Sur une case a cocher, v-model lit et ecrit un booleen. Il remplace
+           avantageusement le bouton de bascule que l'on avait ecrit a la main a l'etape 06. -->
+      <label class="champ-case">
+        <input type="checkbox" v-model="preferences.afficherDescriptions" />
+        Afficher les descriptions
+      </label>
+
+      <label class="champ-case">
+        <input type="checkbox" v-model="preferences.vueCompacte" />
+        Vue compacte
+      </label>
+    </div>
+
+    <p v-if="recherche" class="apercu-liaison">Recherche en cours : {{ recherche }}</p>
+
     <p v-if="produits.length === 0">Aucun produit disponible pour le moment.</p>
 
     <div class="grille" :class="{ compacte: preferences.vueCompacte }">
@@ -91,8 +118,6 @@ function basculerDescriptions() {
 
       <p v-if="panier.length === 0">Votre panier est vide.</p>
 
-      <!-- @submit.prevent remplace le classique event.preventDefault() en debut de
-           gestionnaire. Sans lui, le navigateur rechargerait la page et l'etat serait perdu. -->
       <form v-else class="lignes" @submit.prevent>
         <div v-for="(ligne, index) in panier" :key="index" class="ligne">
           <span>{{ ligne.nom }}</span>
@@ -121,12 +146,6 @@ function basculerDescriptions() {
   font-size: 1.5rem;
 }
 
-.actions-entete {
-  display: flex;
-  align-items: center;
-  gap: 0.8rem;
-}
-
 .badge-panier {
   background-color: rgba(255, 255, 255, 0.2);
   border-radius: var(--rayon-bordure);
@@ -139,6 +158,50 @@ function basculerDescriptions() {
   max-width: 1100px;
   margin: 0 auto;
   padding: 2rem 1.5rem;
+}
+
+.filtres {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 1rem;
+  background-color: #ffffff;
+  border: 1px solid #dde3e9;
+  border-radius: var(--rayon-bordure);
+  padding: 1rem;
+  margin-bottom: 1rem;
+}
+
+.champ {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.champ label {
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.champ input,
+.champ select {
+  font: inherit;
+  padding: 0.4rem 0.6rem;
+  border: 1px solid #cbd5e1;
+  border-radius: var(--rayon-bordure);
+}
+
+.champ-case {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.9rem;
+}
+
+.apercu-liaison {
+  margin-bottom: 1rem;
+  font-size: 0.9rem;
+  color: #5b6b7b;
 }
 
 .grille {
