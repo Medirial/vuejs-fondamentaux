@@ -7,7 +7,7 @@ Tick a step once its branch is checked out, the code is understood and the exerc
 - [x] step-02-template-interpolation-et-v-bind : displays a featured product with mustache interpolation and attribute binding through v-bind
 - [x] step-03-liste-de-produits-v-for : moves the data to src/data/produits.js and renders six cards in a grid with v-for and :key
 - [x] step-04-affichage-conditionnel-v-if : shows stock levels with v-if, v-else-if and v-else, and hides descriptions with v-show
-- [ ] step-05-etat-reactif-ref-et-reactive : replaces the fixed constants with reactive state, ref for single values and reactive for the preferences object
+- [x] step-05-etat-reactif-ref-et-reactive : replaces the fixed constants with reactive state, ref for single values and reactive for the preferences object
 - [ ] step-06-evenements-et-methodes : adds the add and remove handlers, the cart section and the event modifiers .prevent and .stop
 - [ ] step-07-liaison-bidirectionnelle-v-model : adds the filter bar bound with v-model on an input, a select and a checkbox
 - [ ] step-08-proprietes-calculees-computed : derives the filtered and sorted list, the cart total and the item count with computed
