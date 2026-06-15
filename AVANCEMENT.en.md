@@ -9,7 +9,7 @@ Tick a step once its branch is checked out, the code is understood and the exerc
 - [x] step-04-affichage-conditionnel-v-if : shows stock levels with v-if, v-else-if and v-else, and hides descriptions with v-show
 - [x] step-05-etat-reactif-ref-et-reactive : replaces the fixed constants with reactive state, ref for single values and reactive for the preferences object
 - [x] step-06-evenements-et-methodes : adds the add and remove handlers, the cart section and the event modifiers .prevent and .stop
-- [ ] step-07-liaison-bidirectionnelle-v-model : adds the filter bar bound with v-model on an input, a select and a checkbox
+- [x] step-07-liaison-bidirectionnelle-v-model : adds the filter bar bound with v-model on an input, a select and a checkbox
 - [ ] step-08-proprietes-calculees-computed : derives the filtered and sorted list, the cart total and the item count with computed
 - [ ] step-09-observateurs-watch : records recent searches and saves the cart to localStorage with two watchers, one of them deep
 - [ ] step-10-composants-et-props : extracts ProduitCarte.vue and passes data down with defineProps
