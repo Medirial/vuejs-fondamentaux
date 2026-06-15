@@ -319,3 +319,87 @@ Solution.
 apparaissent comme freres directs de leur parent. C'est le seul moyen d'appliquer un `v-if` ou
 un `v-for` a un groupe d'elements sans introduire de conteneur artificiel, et cette balise
 n'accepte pas `v-show`.
+
+
+## 05 Etat reactif avec ref et reactive
+
+### Le probleme
+
+Toutes les valeurs manipulees jusqu'ici sont des constantes JavaScript ordinaires. Les modifier
+apres le premier rendu ne change rien a l'ecran: Vue n'a aucun moyen de savoir qu'elles ont
+bouge, donc aucune raison de refaire le rendu. Pour qu'une interface reagisse, il faut declarer
+explicitement les donnees qui doivent etre surveillees.
+
+### Le principe
+
+`ref(valeur)` enveloppe n'importe quelle valeur dans un objet dote d'une propriete `value`. Vue
+intercepte les lectures et les ecritures de cette propriete, ce qui lui permet de savoir quels
+rendus dependent de quelle donnee.
+
+La contrepartie est une regle a memoriser: dans le bloc `<script setup>`, on ecrit toujours
+`compteur.value`; dans le template, Vue deballe la ref automatiquement et l'on ecrit simplement
+`{{ compteur }}`.
+
+`reactive(objet)` renvoie un proxy de l'objet passe. Il n'y a pas de `.value`, ni dans le script
+ni dans le template. En echange, il ne fonctionne qu'avec des objets et des tableaux, et il perd
+sa reactivite si on le destructure ou si on le remplace entierement.
+
+En pratique, `ref` convient a une valeur isolee, `reactive` a un groupe de champs qui vont
+ensemble. Une `ref` contenant un objet est elle aussi profondement reactive.
+
+### Dans le projet
+
+`src/App.vue` importe `{ ref, reactive }` et remplace la constante
+`afficherDescriptions` de l'etape 04 par un groupe de preferences:
+
+```js
+const preferences = reactive({
+  afficherDescriptions: true,
+  vueCompacte: false
+})
+
+const nombreArticles = ref(0)
+const panier = ref([])
+```
+
+Un commentaire place au-dessus de ces deux refs rappelle la regle du `.value`: dans le script on
+ecrit `nombreArticles.value += 1`, jamais `nombreArticles += 1`, qui remplacerait l'objet ref par
+un nombre et supprimerait toute reactivite.
+
+Le template affiche `Panier : {{ nombreArticles }} article(s)` dans l'en-tete, sans `.value`, et
+utilise `v-show="preferences.afficherDescriptions"` ainsi que
+`:class="{ compacte: preferences.vueCompacte }"` sur la grille. Le `<style scoped>` recoit les
+regles `.badge-panier` et `.compacte`.
+
+Aucun bouton n'est encore branche: l'etat existe, il est reactif, mais rien ne le fait changer.
+C'est l'objet de l'etape 06.
+
+### Piege courant
+
+Destructurer un objet reactif: `const { afficherDescriptions } = preferences` extrait la valeur
+booleenne et coupe le lien avec le proxy. La variable obtenue ne se met plus a jour et l'ecrire
+ne declenche aucun rendu. Il faut soit conserver l'acces par le proxy, soit passer par
+`toRefs(preferences)`. Le symetrique existe pour `ref`: oublier `.value` dans le script donne
+des comparaisons toujours fausses, puisque l'on compare un objet a un nombre.
+
+### Exercice
+
+Ajouter une preference `triParDefaut` valant `'nom'` et un compteur `nombreVisites` initialise a
+`1`, puis incrementer ce compteur d'une unite dans le script.
+
+Solution.
+
+```js
+const preferences = reactive({
+  afficherDescriptions: true,
+  vueCompacte: false,
+  triParDefaut: 'nom'
+})
+
+const nombreVisites = ref(1)
+nombreVisites.value += 1
+```
+
+Le champ ajoute a l'objet `reactive` s'ecrit sans ceremonie, `preferences.triParDefaut`, aussi
+bien en lecture qu'en ecriture. Le compteur, valeur seule, passe par `ref` et donc par `.value`
+des qu'on le manipule hors du template.

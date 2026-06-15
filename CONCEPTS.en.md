@@ -267,3 +267,71 @@ after the `<= 2` test, otherwise it would never be reached for a stock of 1 or 2
 
 Placing the new test first would swallow the low stock case, since `1 <= 4` is also true. A
 `v-if` chain is read from top to bottom, exactly like an `if` chain in JavaScript.
+
+
+## 05 Reactive state with ref and reactive
+
+### The problem
+
+Everything displayed so far is frozen. `const afficherDescriptions = true` can be flipped to
+`false` in the source, but changing it at runtime does nothing: the value changes in memory and the
+page keeps showing what it showed before. A plain JavaScript variable has no way of telling anyone
+that it changed, so the interface cannot follow. Until that is solved, no button and no form can be
+useful.
+
+### The idea
+
+Vue provides two functions that wrap a value in a structure it can observe. `ref` takes any value,
+including a primitive, and returns an object exposing it through `.value`. `reactive` takes an
+object and returns a proxy of it, tracking reads and writes on its properties. When a tracked value
+changes, every part of the render that depends on it is scheduled for update, and nothing else is.
+
+The rule that trips everyone up is where `.value` is required. Inside `<script setup>` a `ref` is an
+object, so reading or writing it goes through `.value`. In the template Vue unwraps top level refs
+automatically, so `{{ nombreArticles }}` is correct and `{{ nombreArticles.value }}` is not. An
+object created with `reactive` behaves the same in both places, with no `.value` anywhere.
+
+### In this project
+
+`src/App.vue` imports `{ ref, reactive }` from `vue` and replaces the constant of
+step 04 with a group of related settings:
+
+```js
+const preferences = reactive({ afficherDescriptions: true, vueCompacte: false })
+const nombreArticles = ref(0)
+const panier = ref([])
+```
+
+`preferences` gathers two flags that belong together, which is what `reactive` is good at, and it
+is used as `preferences.afficherDescriptions` in both the script and the template. The counter and
+the cart each hold a single value, so they are refs, and a comment above them restates where
+`.value` belongs: `nombreArticles.value += 1` when the script writes to them, plain
+`{{ nombreArticles }}` when the template reads them.
+
+The template gains a cart badge in the header, `Panier : {{ nombreArticles }} article(s)`, without
+`.value`, plus `v-show="preferences.afficherDescriptions"` on each description and
+`:class="{ compacte: preferences.vueCompacte }"` on the grid. There is still no button and no event
+in this step: the state is reactive but nothing modifies it yet, which keeps the focus on the
+declaration rules.
+
+### Common mistake
+
+Destructuring a reactive object, as in `const { afficherDescriptions } = preferences`. The
+extracted variable is a plain copy and loses all connection to the proxy: writing to it updates
+nothing, and reading it never sees later changes. The `ref` equivalent is forgetting `.value` in
+the script, where `nombreArticles + 1` produces the string `[object Object]1` instead of a number.
+
+### Exercise
+
+Explain why `const panier = ref([])` makes `panier.value.push(produit)` reactive even though
+`panier.value` is never reassigned, and say what changes if the cart is declared with
+`reactive([])` instead.
+
+Solution. `ref` does not just store the array, it wraps it: when the value passed in is an object or
+an array, Vue converts it internally with `reactive`, so `panier.value` is a proxy. Calling `push`
+goes through that proxy, which notifies the dependencies, and the display updates. Reassignment is
+therefore not required. With `reactive([])` the array would also be reactive, but it could never be
+replaced wholesale: `panier = donnees` would rebind the variable and lose the proxy, whereas
+`panier.value = donnees` keeps it, which is exactly what step 13 needs when restoring the cart from
+storage. The counterpart appears in step 09: a `watch` placed on `panier` does not fire on `push`
+unless the `deep` option is set, because the ref itself, the outer box, has not changed.
