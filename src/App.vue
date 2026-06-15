@@ -5,24 +5,45 @@ import { produits } from './data/produits.js'
 const nomBoutique = 'Boutique Vue'
 const devise = 'EUR'
 
-// reactive convient pour un groupe de champs lies entre eux : plutot que deux refs
-// separees, on rassemble ici tout ce qui concerne l'affichage de la liste.
 const preferences = reactive({
   afficherDescriptions: true,
   vueCompacte: false
 })
 
-// ref convient pour une valeur seule. Dans ce bloc <script setup>, on doit passer par
-// .value pour lire ou ecrire (nombreArticles.value += 1), alors que dans le template
-// Vue deballe la ref automatiquement : on y ecrit simplement {{ nombreArticles }}.
+// Ce compteur maintenu a la main a cote du tableau est un doublon fragile : si l'on
+// oublie de le mettre a jour quelque part, l'affichage ment. L'etape 08 le supprimera.
 const nombreArticles = ref(0)
 const panier = ref([])
+
+function ajouterAuPanier(produit) {
+  // On pousse le produit tel quel dans le tableau. panier est une ref, donc .value ;
+  // en revanche push suffit, pas besoin de reaffecter panier.value pour que Vue voie
+  // le changement, car la ref enveloppe le tableau dans un proxy reactif.
+  panier.value.push(produit)
+  nombreArticles.value += 1
+}
+
+function retirerDuPanier(index) {
+  panier.value.splice(index, 1)
+  nombreArticles.value -= 1
+}
+
+function basculerDescriptions() {
+  // preferences vient de reactive : pas de .value ici, on manipule directement le champ.
+  preferences.afficherDescriptions = !preferences.afficherDescriptions
+}
 </script>
 
 <template>
   <header class="entete">
     <h1>{{ nomBoutique }}</h1>
-    <span class="badge-panier">Panier : {{ nombreArticles }} article(s)</span>
+
+    <div class="actions-entete">
+      <button type="button" @click="basculerDescriptions">
+        {{ preferences.afficherDescriptions ? 'Masquer' : 'Afficher' }} les descriptions
+      </button>
+      <span class="badge-panier">Panier : {{ nombreArticles }} article(s)</span>
+    </div>
   </header>
 
   <main class="contenu">
@@ -52,9 +73,34 @@ const panier = ref([])
             Derniers exemplaires : {{ produit.stock }}
           </p>
           <p v-else class="stock-ok">En stock</p>
+
+          <button
+            type="button"
+            class="bouton-ajouter"
+            @click="ajouterAuPanier(produit)"
+            :disabled="produit.stock === 0"
+          >
+            Ajouter au panier
+          </button>
         </div>
       </article>
     </div>
+
+    <section class="panier">
+      <h2>Mon panier</h2>
+
+      <p v-if="panier.length === 0">Votre panier est vide.</p>
+
+      <!-- @submit.prevent remplace le classique event.preventDefault() en debut de
+           gestionnaire. Sans lui, le navigateur rechargerait la page et l'etat serait perdu. -->
+      <form v-else class="lignes" @submit.prevent>
+        <div v-for="(ligne, index) in panier" :key="index" class="ligne">
+          <span>{{ ligne.nom }}</span>
+          <span>{{ ligne.prix.toFixed(2) }} {{ devise }}</span>
+          <button type="button" @click.stop="retirerDuPanier(index)">Retirer</button>
+        </div>
+      </form>
+    </section>
   </main>
 </template>
 
@@ -64,6 +110,7 @@ const panier = ref([])
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
+  flex-wrap: wrap;
   background-color: var(--couleur-principale);
   color: #ffffff;
   padding: 1.5rem;
@@ -72,6 +119,12 @@ const panier = ref([])
 
 .entete h1 {
   font-size: 1.5rem;
+}
+
+.actions-entete {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
 }
 
 .badge-panier {
@@ -156,5 +209,49 @@ const panier = ref([])
 
 .indisponible {
   opacity: 0.55;
+}
+
+button {
+  font: inherit;
+  cursor: pointer;
+  border: 1px solid var(--couleur-principale);
+  border-radius: var(--rayon-bordure);
+  background-color: var(--couleur-principale);
+  color: #ffffff;
+  padding: 0.4rem 0.8rem;
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+  background-color: #94a3b8;
+  border-color: #94a3b8;
+}
+
+.bouton-ajouter {
+  width: 100%;
+  margin-top: 0.8rem;
+}
+
+.panier {
+  margin-top: 2rem;
+  background-color: #ffffff;
+  border: 1px solid #dde3e9;
+  border-radius: var(--rayon-bordure);
+  padding: 1rem;
+}
+
+.panier h2 {
+  font-size: 1.1rem;
+  margin-bottom: 0.6rem;
+}
+
+.ligne {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid #eef2f6;
 }
 </style>

@@ -335,3 +335,80 @@ replaced wholesale: `panier = donnees` would rebind the variable and lose the pr
 `panier.value = donnees` keeps it, which is exactly what step 13 needs when restoring the cart from
 storage. The counterpart appears in step 09: a `watch` placed on `panier` does not fire on `push`
 unless the `deep` option is set, because the ref itself, the outer box, has not changed.
+
+
+## 06 Event handling and methods
+
+### The problem
+
+The state is reactive since step 05, but nothing changes it. An interface that only reads its data
+is a report, not an application. What is missing is the other direction: a click has to reach a
+JavaScript function, and that function has to modify the state so the display follows. Doing it
+with `addEventListener` would mean finding the element first, which reintroduces the manual DOM
+work the framework is supposed to remove.
+
+### The idea
+
+The `v-on` directive, almost always written with its `@` shorthand, attaches a handler declared in
+the script to an event of an element. The expression can be a function name, in which case the
+native event object is passed, or a call with explicit arguments, which is how the current item of
+a `v-for` is forwarded. Modifiers appended to the event name replace the usual boilerplate:
+`.prevent` calls `preventDefault()`, `.stop` calls `stopPropagation()`, `.once` detaches the
+handler after the first call.
+
+### In this project
+
+`src/App.vue` declares three functions in `<script setup>`. `ajouterAuPanier(produit)`
+pushes the product into `panier.value` and increments `nombreArticles.value`.
+`retirerDuPanier(index)` calls `panier.value.splice(index, 1)` and decrements the counter.
+`basculerDescriptions()` flips `preferences.afficherDescriptions`, with no `.value` since
+`preferences` comes from `reactive`.
+
+Each card gets a button bound to the current product and disabled when the item is out of stock:
+
+```html
+<button type="button" @click="ajouterAuPanier(produit)" :disabled="produit.stock === 0">
+  Ajouter au panier
+</button>
+```
+
+The header gains a toggle button whose label follows the state, and a cart section is added below
+the grid, listing `v-for="(ligne, index) in panier"` with a remove button per row and
+`<p v-if="panier.length === 0">Votre panier est vide.</p>` otherwise. Two modifiers are shown in
+context: `@submit.prevent` on the cart form, without which the browser would reload the page and
+wipe the state, and `@click.stop` on the remove button.
+
+The file ends with a comment that matters for the next steps: `nombreArticles` is maintained by
+hand next to the array it describes, and any place that forgets to update it makes the badge lie.
+Step 08 removes that duplication.
+
+### Common mistake
+
+Writing `@click="ajouterAuPanier(produit)"` when the intent is to pass the function itself, or the
+reverse, `@click="retirerDuPanier"` when an index is needed. In the second form Vue passes the DOM
+event as first argument, so `splice(PointerEvent, 1)` silently removes nothing sensible. Use the
+bare name only when the handler expects the event, and use a call when you need to choose the
+argument.
+
+### Exercise
+
+Add a `viderPanier()` function and a button that empties the cart, keeping the badge correct.
+
+Solution. In the script:
+
+```js
+function viderPanier() {
+  panier.value = []
+  nombreArticles.value = 0
+}
+```
+
+In the template, next to the cart title:
+
+```html
+<button type="button" :disabled="panier.length === 0" @click="viderPanier">Vider le panier</button>
+```
+
+Note the two lines needed to keep the counter in sync, and note that forgetting the second one
+would leave the badge showing a stale number. This is precisely the fragility that `computed`
+removes in step 08.
