@@ -10,7 +10,7 @@ et que son exercice, decrit dans [CONCEPTS.md](./CONCEPTS.md), est fait.
 - [x] step-05-etat-reactif-ref-et-reactive : introduire ref pour les valeurs simples et reactive pour un groupe de preferences
 - [x] step-06-evenements-et-methodes : brancher des boutons avec v-on, modifier l'etat depuis des fonctions et utiliser un modificateur
 - [x] step-07-liaison-bidirectionnelle-v-model : lier une recherche, un tri et une case a cocher aux champs du formulaire avec v-model
-- [ ] step-08-proprietes-calculees-computed : deriver la liste filtree, le total et le compteur du panier avec computed
+- [x] step-08-proprietes-calculees-computed : deriver la liste filtree, le total et le compteur du panier avec computed
 - [ ] step-09-observateurs-watch : declencher des effets de bord avec watch, historique de recherche et sauvegarde profonde du panier
 - [ ] step-10-composants-et-props : extraire ProduitCarte et lui passer les donnees par defineProps
 - [ ] step-11-emission-evenements : remonter les intentions vers le parent avec defineEmits et creer PanierLigne

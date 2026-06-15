@@ -483,3 +483,74 @@ Then bind it with the numeric modifier:
 Typing `50` now stores the number `50`, which a comparison such as `produit.prix <= prixMaximum`
 can use directly. Without `.number`, that comparison would run on strings and rank `"100"` below
 `"9"`.
+
+
+## 08 Derived state with computed
+
+### The problem
+
+Two values in the application are not really state, they are consequences. The filtered and sorted
+list follows from the products, the search term and the sort choice. The cart total follows from
+the cart contents. Step 06 also left a counter maintained by hand next to the array it counts, with
+one increment in `ajouterAuPanier` and one decrement in `retirerDuPanier`, so any new code path
+that forgets to update it makes the header lie.
+
+Putting these computations in the template is possible but wasteful. A function called from a
+template runs again at every render, even when none of its inputs changed, so filtering and sorting
+six products would be redone because an unrelated flag was toggled.
+
+### The idea
+
+`computed` declares a value derived from reactive sources. Vue records which sources the getter
+reads, caches the result, and recomputes only when one of those sources changes. Anything that can
+be derived should be derived, because a derived value cannot go out of sync with what it describes.
+
+### In this project
+
+`src/App.vue` imports `computed` and introduces `produitsAffiches`. The getter reads
+`recherche.value`, matches it case insensitively against `nom` and `categorie`, then sorts a copy:
+
+```js
+const copie = [...filtres]
+if (triSelectionne.value === 'prix-croissant') return copie.sort((a, b) => a.prix - b.prix)
+```
+
+Copying matters. `sort` mutates in place, so calling it on the imported `produits` array would
+permanently reorder the source data and make the original order unrecoverable. The default branch
+sorts by name with `localeCompare`.
+
+The template switches to `v-for="produit in produitsAffiches"` and the empty message now tests
+`produitsAffiches.length === 0` with wording that mentions the search term. Two more derived values
+appear: `totalPanier`, a `reduce` over the cart lines, displayed at the bottom of the cart section,
+and `nombreArticles`, now `computed(() => panier.value.length)`. The ref of step 05 is deleted
+along with both manual updates, so `ajouterAuPanier` is reduced to a single `push` and
+`retirerDuPanier` to a single `splice`.
+
+### Common mistake
+
+Mutating state inside a computed getter, for example pushing into an array or assigning to another
+ref. A getter must be a pure function of its sources; a side effect there runs at unpredictable
+times, can trigger the computation again and produces loops that are painful to diagnose. When the
+goal is to do something rather than to produce a value, the tool is `watch`, introduced in step 09.
+The other frequent mistake is calling the computed like a function in the template,
+`{{ totalPanier() }}`, which fails because a computed is a value, unwrapped like a ref.
+
+### Exercise
+
+Add a `panierEstVide` computed and use it in the cart section, then explain what it buys compared to
+testing `panier.length === 0` directly in the template.
+
+Solution.
+
+```js
+const panierEstVide = computed(() => panier.value.length === 0)
+```
+
+```html
+<p v-if="panierEstVide">Votre panier est vide.</p>
+```
+
+The gain is not performance, since the comparison is trivial. It is that the definition of an empty
+cart now lives in one place. If the rule later becomes "no line with a positive quantity", every
+template that used the computed follows automatically, while inline conditions would each have to
+be found and edited.
