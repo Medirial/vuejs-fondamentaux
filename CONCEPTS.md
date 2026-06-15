@@ -403,3 +403,90 @@ nombreVisites.value += 1
 Le champ ajoute a l'objet `reactive` s'ecrit sans ceremonie, `preferences.triParDefaut`, aussi
 bien en lecture qu'en ecriture. Le compteur, valeur seule, passe par `ref` et donc par `.value`
 des qu'on le manipule hors du template.
+
+
+## 06 Gestion des evenements avec v-on
+
+### Le probleme
+
+L'etat est reactif depuis l'etape 05 mais rien ne le modifie: le panier reste vide et le badge
+affiche zero. Il manque le lien entre une action de l'utilisateur, un clic sur un bouton, et une
+fonction du script. Il faut aussi savoir ou ecrire cette fonction et comment lui transmettre le
+produit concerne, puisque le bouton est repete par la boucle.
+
+### Le principe
+
+La directive `v-on`, raccourcie en `@`, attache un gestionnaire a un evenement du DOM.
+L'expression peut etre un nom de fonction, auquel cas Vue passe l'objet evenement natif en
+argument, ou un appel complet, auquel cas c'est cet appel qui est execute au declenchement. La
+seconde forme est ce qui permet d'ecrire `@click="ajouterAuPanier(produit)"` dans une boucle.
+
+Les fonctions se declarent avec `function` a la racine de `<script setup>` et sont visibles dans
+le template sans autre formalite. Modifier une ref depuis une fonction se fait par `.value`, y
+compris pour un tableau, mais `push` et `splice` suffisent: la ref enveloppe le tableau dans un
+proxy, il n'est pas necessaire de le reaffecter.
+
+Les modificateurs evitent le code repetitif autour de l'evenement. `@submit.prevent` remplace un
+appel a `preventDefault`, `@click.stop` un appel a `stopPropagation`.
+
+### Dans le projet
+
+`src/App.vue` declare trois fonctions:
+
+```js
+function ajouterAuPanier(produit) {
+  panier.value.push(produit)
+  nombreArticles.value += 1
+}
+
+function retirerDuPanier(index) {
+  panier.value.splice(index, 1)
+  nombreArticles.value -= 1
+}
+
+function basculerDescriptions() {
+  preferences.afficherDescriptions = !preferences.afficherDescriptions
+}
+```
+
+Le contraste est instructif: `panier` vient de `ref` et exige `.value`, `preferences` vient de
+`reactive` et se manipule directement.
+
+Chaque carte recoit `<button @click="ajouterAuPanier(produit)" :disabled="produit.stock === 0">`,
+l'en-tete un bouton branche sur `basculerDescriptions` dont le libelle change par ternaire, et
+une nouvelle section panier liste les lignes avec `v-for="(ligne, index) in panier" :key="index"`.
+Le formulaire qui les entoure porte `@submit.prevent` et le bouton de retrait `@click.stop`.
+
+Un commentaire du fichier signale la faiblesse du compteur `nombreArticles` maintenu a la main
+a cote du tableau: deux sources pour une meme information, donc un risque de desynchronisation
+permanent que l'etape 08 supprimera.
+
+### Piege courant
+
+Ecrire `@click="ajouterAuPanier(produit)"` est correct, mais `@click="ajouterAuPanier"` dans le
+meme contexte transmet l'objet `MouseEvent` a la place du produit, et la ligne ajoutee au panier
+n'a ni `nom` ni `prix`. Autre piege, oublier `.prevent` sur la soumission d'un formulaire: le
+navigateur recharge la page, l'application redemarre et tout l'etat en memoire disparait.
+
+### Exercice
+
+Ajouter un bouton `Vider le panier` qui remet le panier a zero, en une seule affectation.
+
+Solution.
+
+```js
+function viderPanier() {
+  panier.value = []
+  nombreArticles.value = 0
+}
+```
+
+```html
+<button type="button" @click="viderPanier" :disabled="panier.length === 0">
+  Vider le panier
+</button>
+```
+
+Remplacer entierement `panier.value` fonctionne parce que c'est la propriete `value` qui est
+reaffectee, et non la ref elle-meme. La double mise a jour du compteur rappelle une derniere
+fois pourquoi cette duplication doit disparaitre.
