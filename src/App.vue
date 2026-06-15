@@ -1,5 +1,5 @@
 <script setup>
-import { ref, reactive } from 'vue'
+import { ref, reactive, computed } from 'vue'
 import { produits } from './data/produits.js'
 
 const nomBoutique = 'Boutique Vue'
@@ -10,23 +10,48 @@ const preferences = reactive({
   vueCompacte: false
 })
 
-const nombreArticles = ref(0)
 const panier = ref([])
-
-// Ces deux refs sont pilotees par les champs du formulaire grace a v-model.
-// Elles ne servent pas encore a filtrer, la grille affiche toujours tout : c'est
-// volontaire, on isole d'abord la liaison avant d'ajouter le calcul a l'etape 08.
 const recherche = ref('')
 const triSelectionne = ref('nom')
 
+// Un computed met son resultat en cache et ne le recalcule que si recherche ou
+// triSelectionne changent. Une simple fonction appelee dans le template referait tout
+// le filtre et tout le tri a chaque rendu, meme si rien n'avait bouge.
+const produitsAffiches = computed(() => {
+  const terme = recherche.value.toLowerCase()
+
+  const filtres = produits.filter((produit) => {
+    return (
+      produit.nom.toLowerCase().includes(terme) || produit.categorie.toLowerCase().includes(terme)
+    )
+  })
+
+  // On trie une COPIE. sort() modifie le tableau sur place : appele directement sur
+  // produits, il reordonnerait pour de bon les donnees importees, et le tri par nom
+  // deviendrait impossible a retrouver ensuite.
+  const copie = [...filtres]
+
+  if (triSelectionne.value === 'prix-croissant') {
+    return copie.sort((a, b) => a.prix - b.prix)
+  }
+  if (triSelectionne.value === 'prix-decroissant') {
+    return copie.sort((a, b) => b.prix - a.prix)
+  }
+  return copie.sort((a, b) => a.nom.localeCompare(b.nom))
+})
+
+const totalPanier = computed(() => panier.value.reduce((somme, ligne) => somme + ligne.prix, 0))
+
+// Ce compteur derive du panier : plus rien a incrementer a la main, donc plus aucun
+// risque de desynchronisation entre le nombre affiche et le contenu reel.
+const nombreArticles = computed(() => panier.value.length)
+
 function ajouterAuPanier(produit) {
   panier.value.push(produit)
-  nombreArticles.value += 1
 }
 
 function retirerDuPanier(index) {
   panier.value.splice(index, 1)
-  nombreArticles.value -= 1
 }
 </script>
 
@@ -40,8 +65,6 @@ function retirerDuPanier(index) {
     <div class="filtres">
       <div class="champ">
         <label for="recherche">Rechercher</label>
-        <!-- .trim retire les espaces de debut et de fin avant d'ecrire dans la ref.
-             Sans lui, une recherche saisie avec un espace final ne trouverait rien. -->
         <input
           id="recherche"
           type="search"
@@ -59,8 +82,6 @@ function retirerDuPanier(index) {
         </select>
       </div>
 
-      <!-- Sur une case a cocher, v-model lit et ecrit un booleen. Il remplace
-           avantageusement le bouton de bascule que l'on avait ecrit a la main a l'etape 06. -->
       <label class="champ-case">
         <input type="checkbox" v-model="preferences.afficherDescriptions" />
         Afficher les descriptions
@@ -74,11 +95,13 @@ function retirerDuPanier(index) {
 
     <p v-if="recherche" class="apercu-liaison">Recherche en cours : {{ recherche }}</p>
 
-    <p v-if="produits.length === 0">Aucun produit disponible pour le moment.</p>
+    <p v-if="produitsAffiches.length === 0">
+      Aucun produit ne correspond a la recherche "{{ recherche }}".
+    </p>
 
     <div class="grille" :class="{ compacte: preferences.vueCompacte }">
       <article
-        v-for="produit in produits"
+        v-for="produit in produitsAffiches"
         :key="produit.id"
         class="carte"
         :class="{ indisponible: produit.stock === 0 }"
@@ -125,6 +148,8 @@ function retirerDuPanier(index) {
           <button type="button" @click.stop="retirerDuPanier(index)">Retirer</button>
         </div>
       </form>
+
+      <p class="total">Total : {{ totalPanier.toFixed(2) }} {{ devise }}</p>
     </section>
   </main>
 </template>
@@ -316,5 +341,11 @@ button:disabled {
   gap: 1rem;
   padding: 0.5rem 0;
   border-bottom: 1px solid #eef2f6;
+}
+
+.total {
+  margin-top: 0.8rem;
+  font-weight: 700;
+  text-align: right;
 }
 </style>

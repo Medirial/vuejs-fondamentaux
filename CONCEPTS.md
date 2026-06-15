@@ -574,3 +574,89 @@ const prixMaximum = ref(300)
 Sans `.number`, l'expression `prixMaximum + 10` afficherait `30010` par concatenation de chaines.
 Le modificateur convertit la saisie en nombre au moment de l'ecriture dans la ref, ce qui evite
 d'avoir a appeler `Number()` partout ou la valeur est utilisee.
+
+
+## 08 Proprietes calculees avec computed
+
+### Le probleme
+
+La barre de filtres de l'etape 07 pilote deux refs qui ne servent a rien: la grille affiche
+toujours la totalite du catalogue. Il faut deriver une nouvelle liste a partir des produits, de
+la recherche et du tri. On pourrait ecrire une fonction et l'appeler dans le template, mais elle
+serait reexecutee a chaque rendu, meme quand aucune de ses entrees n'a change. Le meme probleme
+se pose pour le total du panier et pour le compteur d'articles, encore maintenu a la main.
+
+### Le principe
+
+`computed(() => ...)` cree une valeur derivee. Vue enregistre les dependances reactives lues
+pendant l'execution de la fonction, met le resultat en cache, et ne recalcule que lorsqu'une de
+ces dependances change. Le resultat est une `ref` en lecture seule: `.value` dans le script,
+deballage automatique dans le template.
+
+Une propriete calculee doit rester pure: elle lit des donnees et renvoie une valeur, sans
+modifier l'etat, sans appel reseau et sans ecriture dans le stockage. Ces effets relevent de
+`watch`, presente a l'etape 09. Deriver plutot que dupliquer supprime aussi une classe entiere
+de bugs, une donnee calculee ne pouvant pas se desynchroniser de sa source.
+
+### Dans le projet
+
+`src/App.vue` cree trois valeurs derivees. La premiere filtre puis trie:
+
+```js
+const produitsAffiches = computed(() => {
+  const terme = recherche.value.toLowerCase()
+  const filtres = produits.filter((produit) => {
+    return produit.nom.toLowerCase().includes(terme) || produit.categorie.toLowerCase().includes(terme)
+  })
+  const copie = [...filtres]
+  if (triSelectionne.value === 'prix-croissant') return copie.sort((a, b) => a.prix - b.prix)
+  if (triSelectionne.value === 'prix-decroissant') return copie.sort((a, b) => b.prix - a.prix)
+  return copie.sort((a, b) => a.nom.localeCompare(b.nom))
+})
+```
+
+Le passage en minuscules des deux cotes rend la comparaison insensible a la casse. La copie par
+spread avant `sort` est indispensable, `sort` triant sur place.
+
+Les deux autres remplacent du code existant:
+`const totalPanier = computed(() => panier.value.reduce((somme, ligne) => somme + ligne.prix, 0))`
+et `const nombreArticles = computed(() => panier.value.length)`. Cette derniere fait disparaitre
+la ref de l'etape 05 ainsi que les increments manuels dans `ajouterAuPanier` et `retirerDuPanier`,
+qui se reduisent chacune a une ligne.
+
+Le template boucle desormais sur `produitsAffiches`, le message de liste vide teste
+`produitsAffiches.length === 0` avec un texte reprenant le terme cherche, et le total apparait en
+bas de la section panier.
+
+### Piege courant
+
+Appeler `sort` directement sur le tableau importe. `produits.sort(...)` reordonne le module pour
+toute l'application, definitivement: le tri par nom d'origine devient introuvable et une autre
+vue affichera les produits dans un ordre inattendu. La copie par `[...produits]` coute une
+allocation et regle le probleme. Second piege, modifier une ref a l'interieur d'un `computed`:
+le calcul se declenche alors lui-meme et Vue signale une boucle de mise a jour.
+
+### Exercice
+
+Ajouter une valeur calculee `panierParCategorie` qui compte les articles du panier par categorie.
+
+Solution.
+
+```js
+const panierParCategorie = computed(() => {
+  return panier.value.reduce((compte, ligne) => {
+    compte[ligne.categorie] = (compte[ligne.categorie] || 0) + 1
+    return compte
+  }, {})
+})
+```
+
+```html
+<li v-for="(nombre, categorie) in panierParCategorie" :key="categorie">
+  {{ categorie }} : {{ nombre }}
+</li>
+```
+
+`v-for` accepte un objet et fournit alors la valeur puis la cle. Le calcul ne s'execute que
+lorsque le panier change, et l'objet renvoye est recree a chaque fois, ce qui evite toute
+accumulation de comptes obsoletes.
