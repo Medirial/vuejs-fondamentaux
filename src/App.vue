@@ -1,5 +1,5 @@
 <script setup>
-import { ref, reactive, computed } from 'vue'
+import { ref, reactive, computed, watch } from 'vue'
 import { produits } from './data/produits.js'
 
 const nomBoutique = 'Boutique Vue'
@@ -13,6 +13,7 @@ const preferences = reactive({
 const panier = ref([])
 const recherche = ref('')
 const triSelectionne = ref('nom')
+const historiqueRecherches = ref([])
 
 // Un computed met son resultat en cache et ne le recalcule que si recherche ou
 // triSelectionne changent. Une simple fonction appelee dans le template referait tout
@@ -53,6 +54,32 @@ function ajouterAuPanier(produit) {
 function retirerDuPanier(index) {
   panier.value.splice(index, 1)
 }
+
+// Un computed repond a la question "quelle valeur ?" ; un watch repond a la question
+// "que faire quand ca change ?". Ici on ne calcule rien d'affichable a partir de la
+// recherche, on veut juste garder une trace : c'est donc bien un watch.
+watch(recherche, (nouvelle, ancienne) => {
+  if (nouvelle.length < 3) {
+    return
+  }
+
+  // On repart d'une liste sans l'entree en cours pour eviter les doublons, puis on
+  // remet la nouvelle en tete et on coupe a trois. Le parametre ancienne n'est pas
+  // utilise ici, il est garde pour montrer que watch le fournit toujours.
+  const sansDoublon = historiqueRecherches.value.filter((terme) => terme !== nouvelle)
+  historiqueRecherches.value = [nouvelle, ...sansDoublon].slice(0, 3)
+})
+
+// Sans deep, ce watch ne se declencherait que si panier.value etait remplace par un
+// autre tableau. Or push et splice modifient le tableau existant : il faut donc
+// demander a Vue de surveiller aussi l'interieur de la structure.
+watch(
+  panier,
+  (nouveauPanier) => {
+    localStorage.setItem('panier', JSON.stringify(nouveauPanier))
+  },
+  { deep: true }
+)
 </script>
 
 <template>
@@ -94,6 +121,13 @@ function retirerDuPanier(index) {
     </div>
 
     <p v-if="recherche" class="apercu-liaison">Recherche en cours : {{ recherche }}</p>
+
+    <div v-if="historiqueRecherches.length" class="historique">
+      <span>Recherches recentes :</span>
+      <ul>
+        <li v-for="terme in historiqueRecherches" :key="terme">{{ terme }}</li>
+      </ul>
+    </div>
 
     <p v-if="produitsAffiches.length === 0">
       Aucun produit ne correspond a la recherche "{{ recherche }}".
@@ -227,6 +261,29 @@ function retirerDuPanier(index) {
   margin-bottom: 1rem;
   font-size: 0.9rem;
   color: #5b6b7b;
+}
+
+.historique {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+  margin-bottom: 1rem;
+  font-size: 0.85rem;
+  color: #5b6b7b;
+}
+
+.historique ul {
+  display: flex;
+  gap: 0.4rem;
+  list-style: none;
+  flex-wrap: wrap;
+}
+
+.historique li {
+  background-color: #e6edf4;
+  border-radius: var(--rayon-bordure);
+  padding: 0.15rem 0.5rem;
 }
 
 .grille {
