@@ -630,3 +630,85 @@ watch(triSelectionne, (nouveauTri) => {
 is a change of the ref itself and the watcher fires without any option. `deep` is only relevant
 when the watched value is an object or an array whose interior can change while the reference stays
 the same.
+
+
+## 10 Child components and props
+
+### The problem
+
+After nine steps `App.vue` holds the data, the filters, the cart, two watchers, three computed
+values and the whole markup of a product card, plus the styles that go with it. The file is long
+enough that finding the stock banner requires scrolling, and the card markup cannot be reused
+anywhere else, for instance on a product detail page. Size is not the real issue; the absence of a
+boundary is.
+
+### The idea
+
+A single file component groups a template, a script and a style. Splitting the interface into such
+components draws boundaries: each one has a declared input, its own markup and styles scoped to
+itself. Data enters through props, declared with `defineProps`, which also documents the expected
+type and whether the prop is required. Vue warns in the console when the contract is broken, which
+turns a silent display bug into an explicit message.
+
+Props flow downward and are read only. A child never assigns to a prop it received, because the
+parent owns the value and would overwrite it on the next render.
+
+### In this project
+
+`src/components/ProduitCarte.vue` is a pure display component. Its script declares
+the contract and nothing else:
+
+```js
+const props = defineProps({
+  produit: { type: Object, required: true },
+  afficherDescription: { type: Boolean, default: true }
+})
+```
+
+The card markup moves here in full: the bound image, the name, the description under
+`v-show="afficherDescription"`, the formatted price, the three branch stock banner and the
+`indisponible` class, driven by `const estIndisponible = computed(() => props.produit.stock === 0)`
+and read in the template without parentheses. A computed is the right tool here for the reason
+step 08 gave: the value derives from reactive data, so Vue caches it and recomputes it only when
+the stock changes.
+The related style rules move with it and are removed from `App.vue`. The `devise` constant is
+redeclared locally, since passing it as a prop on every card for a value that never changes would
+add noise.
+
+`src/App.vue` imports the component and replaces the body of the loop:
+
+```html
+<ProduitCarte :produit="produit" :afficher-description="preferences.afficherDescriptions" />
+```
+
+The add to cart button stays in `App.vue`, wrapped with the component inside a `.cellule` div that
+carries the `v-for`. That is not an oversight: the child has no way to talk back to its parent yet,
+which is exactly what step 11 introduces.
+
+### Common mistake
+
+Writing `:afficherDescription` in the template. HTML attribute names are case insensitive, so the
+DOM lowercases it and the prop is never matched. The convention is camelCase in the script and
+kebab-case in the template, hence `:afficher-description`. The other mistake is assigning to a prop,
+for example `props.produit.stock = 0` inside the child. It appears to work on screen because the
+object is shared, but the owner of the data is the parent, and the next render restores its value.
+
+### Exercise
+
+Add an optional `devise` prop to `ProduitCarte.vue`, defaulting to `EUR`, and pass it from
+`App.vue`.
+
+Solution. In the child, replace the local constant with a declared prop:
+
+```js
+const props = defineProps({
+  produit: { type: Object, required: true },
+  afficherDescription: { type: Boolean, default: true },
+  devise: { type: String, default: 'EUR' }
+})
+```
+
+In the parent, `<ProduitCarte :produit="produit" :devise="devise" />`. The template of the child
+does not change, since `devise` is still resolved the same way. Whether this is an improvement
+depends on the application: it is right the day a second currency exists, and premature before
+that.
