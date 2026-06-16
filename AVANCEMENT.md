@@ -14,7 +14,7 @@ et que son exercice, decrit dans [CONCEPTS.md](./CONCEPTS.md), est fait.
 - [x] step-09-observateurs-watch : declencher des effets de bord avec watch, historique de recherche et sauvegarde profonde du panier
 - [x] step-10-composants-et-props : extraire ProduitCarte et lui passer les donnees par defineProps
 - [x] step-11-emission-evenements : remonter les intentions vers le parent avec defineEmits et creer PanierLigne
-- [ ] step-12-slots : creer SectionPanneau avec un slot par defaut, des slots nommes et un contenu de repli
+- [x] step-12-slots : creer SectionPanneau avec un slot par defaut, des slots nommes et un contenu de repli
 - [ ] step-13-cycle-de-vie : relire le panier sauvegarde dans onMounted et nettoyer le minuteur dans onUnmounted
 - [ ] step-14-vue-router : decouper l'application en cinq vues routees avec RouterLink, RouterView et un parametre d'URL
 - [ ] step-15-pinia-store-panier : centraliser le panier dans un store Pinia avec state, getters et actions

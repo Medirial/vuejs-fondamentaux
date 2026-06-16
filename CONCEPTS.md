@@ -919,3 +919,90 @@ const emit = defineEmits(['retirer', 'changer-quantite'])
 `emit` accepte autant d'arguments que necessaire et le parent les recoit dans le meme ordre, via
 `@changer-quantite="(index, quantite) => ..."`. L'enfant lit `ligne.quantite` sans jamais
 l'ecrire, ce qui laisse le parent seul maitre du panier.
+
+
+## 12 Composition avec les slots
+
+### Le probleme
+
+Le catalogue et le panier partagent la meme presentation: un cadre, un titre, un corps, un pied.
+Dupliquer ce balisage et ses regles CSS dans les deux zones garantit qu'elles divergeront. Une
+prop par element variable est impraticable: le titre est un texte, mais le corps est une grille
+de composants et le pied contient un total mis en forme. Les props transportent des donnees, pas
+du balisage.
+
+### Le principe
+
+Un slot est un emplacement declare par un composant et rempli par son parent. Le composant decrit
+la structure, le parent fournit le contenu.
+
+`<slot></slot>` designe le slot par defaut, qui recoit tout ce que le parent place entre les
+balises du composant. `<slot name="titre"></slot>` designe un slot nomme, alimente cote parent par
+`<template #titre>`. Le texte ecrit entre les balises d'un slot sert de contenu de repli et
+n'apparait que si le parent ne fournit rien.
+
+L'objet `$slots` liste les slots reellement transmis, ce qui permet de ne rendre une zone que
+lorsqu'elle a un contenu. Contrairement aux props, le contenu d'un slot est compile dans la
+portee du parent: il a acces aux donnees du parent, pas a celles de l'enfant.
+
+### Dans le projet
+
+`src/components/SectionPanneau.vue` n'a ni prop ni logique, seulement une
+structure:
+
+```html
+<section class="panneau">
+  <header><slot name="titre">Section</slot></header>
+  <div class="corps"><slot></slot></div>
+  <footer v-if="$slots.pied"><slot name="pied"></slot></footer>
+</section>
+```
+
+Le mot `Section` est le repli du titre. Le `v-if="$slots.pied"` evite un pied de page rendu vide
+avec sa bordure et son espacement quand le parent n'en fournit pas. Tout le style du cadre vit
+dans son `<style scoped>`.
+
+`src/App.vue` enveloppe deux zones. Le catalogue recoit `<template #titre>Catalogue`,
+la barre de filtres et la grille de `ProduitCarte` en contenu par defaut, et
+`<template #pied>{{ produitsAffiches.length }} produit(s) affiche(s)</template>`. Le panier recoit
+`<template #titre>Mon panier`, les `PanierLigne` ou le message de panier vide, et un pied
+affichant `<strong>Total : {{ totalPanier.toFixed(2) }} {{ devise }}</strong>`.
+
+Les styles de section devenus redondants sont retires de `App.vue`. Aucune logique metier ne
+change: c'est un pur remaniement de presentation, et l'application se comporte exactement comme
+a l'etape 11.
+
+### Piege courant
+
+Croire que le contenu d'un slot voit les variables de l'enfant. Ecrire
+`<template #titre>{{ classeInterne }}</template>` echoue si `classeInterne` est declaree dans
+`SectionPanneau`, car l'expression est evaluee dans la portee du parent. Faire remonter une
+donnee de l'enfant vers son slot demande un slot a portee, avec `<slot :valeur="x">` cote enfant
+et `<template #defaut="{ valeur }">` cote parent. Second piege, tester `$slots.pied` sans le
+`v-if`: le pied s'affiche alors comme une bande vide.
+
+### Exercice
+
+Ajouter a `SectionPanneau` un slot nomme `actions` place dans l'en-tete, a droite du titre, et
+l'utiliser pour poser un bouton d'effacement de la recherche sur le panneau du catalogue.
+
+Solution.
+
+```html
+<header>
+  <slot name="titre">Section</slot>
+  <span v-if="$slots.actions" class="actions"><slot name="actions"></slot></span>
+</header>
+```
+
+```html
+<template #actions>
+  <button type="button" :disabled="!recherche" @click="recherche = ''">
+    Effacer la recherche
+  </button>
+</template>
+```
+
+Le bouton est ecrit dans `App.vue` et manipule donc `recherche`, une donnee du parent, alors qu'il
+s'affiche a l'interieur de l'enfant. La vue compacte garde sa case a cocher dans la barre de
+filtres. Le test sur `$slots.actions` garde le panneau propre pour les zones sans actions.
