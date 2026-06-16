@@ -834,3 +834,88 @@ const props = defineProps({
 Le parent peut alors ecrire `<ProduitCarte :produit="produit" devise="USD" />`, ou ne rien
 preciser du tout et laisser la valeur par defaut s'appliquer. Sur une prop de type chaine, la
 forme sans deux points est cette fois correcte, puisque la valeur voulue est bien un litteral.
+
+
+## 11 Remonter des evenements avec defineEmits
+
+### Le probleme
+
+Le bouton d'ajout est reste dans `App.vue`, en dehors de la carte a laquelle il appartient
+visuellement, uniquement parce que l'enfant n'a aucun moyen de prevenir le parent d'un clic. Le
+meme blocage empeche d'extraire une ligne de panier. Il manque le chemin inverse des props.
+
+### Le principe
+
+`defineEmits(['nom'])` declare les evenements qu'un composant peut emettre et renvoie une
+fonction d'emission. L'enfant appelle `emit('nom', charge)` et le parent ecoute avec `@nom`,
+exactement comme il ecouterait un evenement natif.
+
+L'enfant ne decide de rien: il signale une intention et transmet le minimum d'information
+necessaire, une ligne de panier renvoyant son index et non le tableau modifie. C'est le parent,
+proprietaire de l'etat, qui choisit ce que cette intention produit. Declarer la liste des
+evenements sert au passage de documentation pour le parent. Le motif tient en quatre mots: props
+vers le bas, evenements vers le haut.
+
+### Dans le projet
+
+`src/components/ProduitCarte.vue` gagne `const emit = defineEmits(['ajouter'])` et
+recupere le bouton laisse chez le parent a l'etape 10:
+
+```html
+<button type="button" @click="emit('ajouter', props.produit)" :disabled="estIndisponible">
+  Ajouter au panier
+</button>
+```
+
+`src/components/PanierLigne.vue` est cree sur le meme modele: props `ligne`
+(Object, requis) et `index` (Number, requis), affichage du nom et du prix formate, et
+`emit('retirer', props.index)` sur un bouton portant `@click.stop`.
+
+Dans `src/App.vue`, la cellule intermediaire disparait et la boucle porte
+directement sur le composant:
+
+```html
+<ProduitCarte
+  v-for="produit in produitsAffiches"
+  :key="produit.id"
+  :produit="produit"
+  :afficher-description="preferences.afficherDescriptions"
+  @ajouter="ajouterAuPanier"
+/>
+```
+
+Les lignes du panier suivent la meme forme avec `@retirer="retirerDuPanier"`. Les signatures de
+`ajouterAuPanier(produit)` et `retirerDuPanier(index)` n'ont pas change, elles recoivent
+simplement leur argument depuis l'evenement au lieu du template.
+
+### Piege courant
+
+Passer une fonction avec des parentheses la ou l'evenement fournit deja le bon argument.
+`@ajouter="ajouterAuPanier"` transmet la charge emise, alors que `@ajouter="ajouterAuPanier()"`
+appelle la fonction sans argument des le rendu. Second piege, le nom de l'evenement se transforme
+en kebab-case dans le template: `emit('ajouterAuPanier')` s'ecoute avec `@ajouter-au-panier`, ce
+qui est une bonne raison de choisir des noms d'evenements en un seul mot.
+
+### Exercice
+
+Permettre a `PanierLigne` de signaler un changement de quantite, en remontant a la fois l'index
+et la nouvelle valeur.
+
+Solution.
+
+```js
+const emit = defineEmits(['retirer', 'changer-quantite'])
+```
+
+```html
+<input
+  type="number"
+  min="1"
+  :value="ligne.quantite"
+  @change="emit('changer-quantite', props.index, Number($event.target.value))"
+/>
+```
+
+`emit` accepte autant d'arguments que necessaire et le parent les recoit dans le meme ordre, via
+`@changer-quantite="(index, quantite) => ..."`. L'enfant lit `ligne.quantite` sans jamais
+l'ecrire, ce qui laisse le parent seul maitre du panier.

@@ -712,3 +712,81 @@ In the parent, `<ProduitCarte :produit="produit" :devise="devise" />`. The templ
 does not change, since `devise` is still resolved the same way. Whether this is an improvement
 depends on the application: it is right the day a second currency exists, and premature before
 that.
+
+
+## 11 Emitting events to the parent
+
+### The problem
+
+Step 10 left the add to cart button outside the card, in `App.vue`, wrapped around the component in
+an artificial `div`. The button belongs to the card visually and logically, but it acts on the
+cart, which the card knows nothing about and should keep knowing nothing about. Letting the child
+import the cart state directly would work today and would make the component unusable in any screen
+without a cart.
+
+### The idea
+
+The child declares the events it can send with `defineEmits` and calls the returned function when
+something happens. It does not perform the action, it reports an intent, together with the data the
+parent needs to act. The parent listens with `@` in the template, exactly as it would for a native
+event.
+
+The full pattern is: props down, events up. Data flows from parent to child, intent flows from child
+to parent, and the state stays in one place with one owner.
+
+### In this project
+
+`src/components/ProduitCarte.vue` adds `const emit = defineEmits(['ajouter'])` and
+receives the button that used to live in the parent:
+
+```html
+<button type="button" class="bouton-ajouter" @click="emit('ajouter', props.produit)"
+        :disabled="estIndisponible">
+  Ajouter au panier
+</button>
+```
+
+`src/components/PanierLigne.vue` is new. It declares two props, `ligne` (Object,
+required) and `index` (Number, required), displays the name and the formatted price, and emits
+`emit('retirer', props.index)` from its remove button. It sends back an index and lets the parent
+decide what removing means, so it does not need to know the cart exists.
+
+`src/App.vue` now listens rather than renders. The `.cellule` wrapper of step 10 disappears and the
+`v-for` moves back onto the component:
+
+```html
+<ProduitCarte v-for="produit in produitsAffiches" :key="produit.id" :produit="produit"
+              :afficher-description="preferences.afficherDescriptions" @ajouter="ajouterAuPanier" />
+```
+
+The cart rows become `<PanierLigne :ligne="ligne" :index="index" @retirer="retirerDuPanier" />`.
+Neither `ajouterAuPanier` nor `retirerDuPanier` changes signature: they receive their argument from
+the event payload instead of from the template.
+
+### Common mistake
+
+Mistyping the event name on one of the two sides. Emitting `ajouter` and listening for `@ajout`
+produces no error at all, since Vue has no way to know the listener was meant to match. Declaring
+the names in `defineEmits` limits the damage, because the list acts as documentation and unknown
+listeners fall through to the root element as native attributes. The second mistake is emitting the
+whole state instead of the minimum, for example sending the entire cart back up rather than the
+index to remove.
+
+### Exercise
+
+Let `PanierLigne.vue` also emit a `dupliquer` event that adds the same line to the cart again.
+
+Solution. In the child, extend the declaration and add a button:
+
+```js
+const emit = defineEmits(['retirer', 'dupliquer'])
+```
+
+```html
+<button type="button" @click="emit('dupliquer', props.ligne)">Dupliquer</button>
+```
+
+In `App.vue`, listen with `@dupliquer="ajouterAuPanier"`. The existing function is reused as is,
+because the payload is a product object, the same shape `ajouterAuPanier` already expects. That
+reuse is a good sign: the child talks about what happened, not about how the parent should store
+it.

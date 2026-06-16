@@ -1,9 +1,9 @@
 <script setup>
 import { computed } from 'vue'
 
-// defineProps declare le contrat d'entree du composant. Le type et le required ne sont
-// pas decoratifs : Vue previent dans la console si le parent envoie autre chose, ce qui
-// evite de longues chasses au bug quand une donnee manque.
+// defineProps declare le contrat d'entree du composant, defineEmits celui de sortie.
+// Le type et le required ne sont pas decoratifs : Vue previent dans la console si le
+// parent envoie autre chose, ce qui evite une longue chasse au bug quand une donnee manque.
 const props = defineProps({
   produit: {
     type: Object,
@@ -14,6 +14,8 @@ const props = defineProps({
     default: true
   }
 })
+
+const emit = defineEmits(['ajouter'])
 
 // La devise est figee ici pour l'instant. On aurait pu la recevoir en prop, mais cela
 // ferait une prop de plus a passer sur chaque carte pour une valeur qui ne change jamais.
@@ -43,6 +45,15 @@ const estIndisponible = computed(() => props.produit.stock === 0)
         Derniers exemplaires : {{ produit.stock }}
       </p>
       <p v-else class="stock-ok">En stock</p>
+
+      <button
+        type="button"
+        class="bouton-ajouter"
+        @click="emit('ajouter', props.produit)"
+        :disabled="estIndisponible"
+      >
+        Ajouter au panier
+      </button>
     </div>
   </article>
 </template>
@@ -105,5 +116,27 @@ const estIndisponible = computed(() => props.produit.stock === 0)
 
 .indisponible {
   opacity: 0.55;
+}
+
+button {
+  font: inherit;
+  cursor: pointer;
+  border: 1px solid var(--couleur-principale);
+  border-radius: var(--rayon-bordure);
+  background-color: var(--couleur-principale);
+  color: #ffffff;
+  padding: 0.4rem 0.8rem;
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+  background-color: #94a3b8;
+  border-color: #94a3b8;
+}
+
+.bouton-ajouter {
+  width: 100%;
+  margin-top: 0.8rem;
 }
 </style>

@@ -2,9 +2,11 @@
 import { ref, reactive, computed, watch } from 'vue'
 import { produits } from './data/produits.js'
 import ProduitCarte from './components/ProduitCarte.vue'
+import PanierLigne from './components/PanierLigne.vue'
 
-// App.vue garde l'etat et les regles, ProduitCarte ne fait plus qu'afficher. Ce partage
-// est ce qui rend un composant reutilisable : il ne connait ni le panier, ni les filtres.
+// App.vue garde l'etat et les regles, les composants enfants affichent et signalent.
+// Les signatures de ajouterAuPanier et retirerDuPanier n'ont pas bouge : elles recoivent
+// simplement leur argument depuis l'evenement au lieu du template.
 
 const nomBoutique = 'Boutique Vue'
 const devise = 'EUR'
@@ -137,22 +139,16 @@ watch(
       Aucun produit ne correspond a la recherche "{{ recherche }}".
     </p>
 
-    <!-- Le v-for est porte par la cellule et non par ProduitCarte : le bouton doit etre
-         repete avec la carte, et il reste ici tant que l'enfant ne sait pas parler au
-         parent. On corrigera cela des l'etape suivante avec les evenements. -->
+    <!-- Les donnees descendent par les attributs lies, les intentions remontent par les
+         evenements ecoutes avec @. Le parent reste le seul a modifier le panier. -->
     <div class="grille" :class="{ compacte: preferences.vueCompacte }">
-      <div v-for="produit in produitsAffiches" :key="produit.id" class="cellule">
-        <ProduitCarte :produit="produit" :afficher-description="preferences.afficherDescriptions" />
-
-        <button
-          type="button"
-          class="bouton-ajouter"
-          @click="ajouterAuPanier(produit)"
-          :disabled="produit.stock === 0"
-        >
-          Ajouter au panier
-        </button>
-      </div>
+      <ProduitCarte
+        v-for="produit in produitsAffiches"
+        :key="produit.id"
+        :produit="produit"
+        :afficher-description="preferences.afficherDescriptions"
+        @ajouter="ajouterAuPanier"
+      />
     </div>
 
     <section class="panier">
@@ -161,11 +157,13 @@ watch(
       <p v-if="panier.length === 0">Votre panier est vide.</p>
 
       <form v-else class="lignes" @submit.prevent>
-        <div v-for="(ligne, index) in panier" :key="index" class="ligne">
-          <span>{{ ligne.nom }}</span>
-          <span>{{ ligne.prix.toFixed(2) }} {{ devise }}</span>
-          <button type="button" @click.stop="retirerDuPanier(index)">Retirer</button>
-        </div>
+        <PanierLigne
+          v-for="(ligne, index) in panier"
+          :key="index"
+          :ligne="ligne"
+          :index="index"
+          @retirer="retirerDuPanier"
+        />
       </form>
 
       <p class="total">Total : {{ totalPanier.toFixed(2) }} {{ devise }}</p>
@@ -282,33 +280,6 @@ watch(
   gap: 0.7rem;
 }
 
-.cellule {
-  display: flex;
-  flex-direction: column;
-}
-
-button {
-  font: inherit;
-  cursor: pointer;
-  border: 1px solid var(--couleur-principale);
-  border-radius: var(--rayon-bordure);
-  background-color: var(--couleur-principale);
-  color: #ffffff;
-  padding: 0.4rem 0.8rem;
-}
-
-button:disabled {
-  cursor: not-allowed;
-  opacity: 0.5;
-  background-color: #94a3b8;
-  border-color: #94a3b8;
-}
-
-.bouton-ajouter {
-  width: 100%;
-  margin-top: 0.6rem;
-}
-
 .panier {
   margin-top: 2rem;
   background-color: #ffffff;
@@ -320,15 +291,6 @@ button:disabled {
 .panier h2 {
   font-size: 1.1rem;
   margin-bottom: 0.6rem;
-}
-
-.ligne {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  padding: 0.5rem 0;
-  border-bottom: 1px solid #eef2f6;
 }
 
 .total {
