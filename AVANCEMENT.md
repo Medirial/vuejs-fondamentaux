@@ -13,7 +13,7 @@ et que son exercice, decrit dans [CONCEPTS.md](./CONCEPTS.md), est fait.
 - [x] step-08-proprietes-calculees-computed : deriver la liste filtree, le total et le compteur du panier avec computed
 - [x] step-09-observateurs-watch : declencher des effets de bord avec watch, historique de recherche et sauvegarde profonde du panier
 - [x] step-10-composants-et-props : extraire ProduitCarte et lui passer les donnees par defineProps
-- [ ] step-11-emission-evenements : remonter les intentions vers le parent avec defineEmits et creer PanierLigne
+- [x] step-11-emission-evenements : remonter les intentions vers le parent avec defineEmits et creer PanierLigne
 - [ ] step-12-slots : creer SectionPanneau avec un slot par defaut, des slots nommes et un contenu de repli
 - [ ] step-13-cycle-de-vie : relire le panier sauvegarde dans onMounted et nettoyer le minuteur dans onUnmounted
 - [ ] step-14-vue-router : decouper l'application en cinq vues routees avec RouterLink, RouterView et un parametre d'URL
