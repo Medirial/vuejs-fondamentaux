@@ -747,3 +747,90 @@ watch(totalPanier, (nouveauTotal, ancienTotal) => {
 Observer la valeur calculee plutot que le panier evite `deep` entierement: `totalPanier` est un
 nombre, donc sa comparaison est immediate. La double condition sur l'ancienne valeur garantit
 que le message n'apparait qu'au franchissement du seuil, et non a chaque ajout au-dela.
+
+
+## 10 Composants enfants et props
+
+### Le probleme
+
+`App.vue` a grossi a chaque etape: donnees, filtres, panier, observateurs, plus le balisage
+complet d'une carte produit et ses regles CSS. Le fichier depasse ce qu'un lecteur peut tenir en
+tete, et le markup de la carte n'est reutilisable nulle part ailleurs. Il faut extraire cette
+carte dans son propre fichier et lui transmettre les donnees dont elle a besoin.
+
+### Le principe
+
+Un composant monofichier regroupe son script, son template et son style, ce qui en fait une unite
+reutilisable des qu'il est importe et utilise comme une balise. `defineProps` declare le contrat
+d'entree: la forme objet precise le type, le caractere obligatoire et une valeur par defaut. Ces
+informations ne sont pas decoratives, Vue avertit dans la console quand le parent envoie autre
+chose, ce qui transforme un bug silencieux en message explicite.
+
+Les noms de props s'ecrivent en camelCase dans le script et en kebab-case dans le template du
+parent: `afficherDescription` se passe par `:afficher-description`.
+
+La regle du flux descendant est absolue. Les donnees vont du parent vers l'enfant, et l'enfant ne
+reaffecte jamais une prop. Ecrire dans une prop peut sembler fonctionner un instant, mais le
+parent, seul proprietaire de la donnee, ecrase la valeur au rendu suivant.
+
+### Dans le projet
+
+`src/components/ProduitCarte.vue` est le nouveau fichier:
+
+```js
+const props = defineProps({
+  produit: { type: Object, required: true },
+  afficherDescription: { type: Boolean, default: true }
+})
+```
+
+Il recoit l'image liee, le nom, la description soumise a `v-show="afficherDescription"`, le prix
+formate, le bandeau `v-if` / `v-else-if` / `v-else` sur le stock et la classe `indisponible`,
+calculee par `const estIndisponible = computed(() => props.produit.stock === 0)` et lue sans
+parentheses dans le template. Un `computed` convient ici pour la raison vue a l'etape 08: la valeur
+derive d'une donnee reactive et n'est recalculee que lorsque le stock change. Les regles CSS de la
+carte migrent dans son `<style scoped>` et disparaissent de `App.vue`.
+
+`src/App.vue` importe le composant et boucle sur une cellule intermediaire:
+
+```html
+<div v-for="produit in produitsAffiches" :key="produit.id" class="cellule">
+  <ProduitCarte :produit="produit" :afficher-description="preferences.afficherDescriptions" />
+  <button type="button" @click="ajouterAuPanier(produit)" :disabled="produit.stock === 0">
+    Ajouter au panier
+  </button>
+</div>
+```
+
+Le bouton reste chez le parent, car l'enfant ne sait pas encore lui parler. Cette gene est
+volontaire et sera levee a l'etape 11. Filtres, tri, panier, `computed` et `watch` restent
+inchanges dans `App.vue`, qui garde l'etat et les regles pendant que la carte se contente
+d'afficher.
+
+### Piege courant
+
+Passer une prop sans les deux points: `afficher-description="preferences.afficherDescriptions"`
+transmet la chaine de caracteres litterale. Comme toute chaine non vide est vraie, la
+description reste visible quoi qu'il arrive, et le type `Boolean` declare provoque un
+avertissement facile a manquer. Second piege, modifier `props.produit.stock` depuis l'enfant:
+l'objet etant partage par reference, la mutation se propage au parent sans passer par ses
+fonctions, et plus personne ne sait qui a change quoi.
+
+### Exercice
+
+Ajouter a `ProduitCarte` une prop `devise` avec `'EUR'` comme valeur par defaut, en remplacement
+de la constante ecrite en dur dans le composant.
+
+Solution.
+
+```js
+const props = defineProps({
+  produit: { type: Object, required: true },
+  afficherDescription: { type: Boolean, default: true },
+  devise: { type: String, default: 'EUR' }
+})
+```
+
+Le parent peut alors ecrire `<ProduitCarte :produit="produit" devise="USD" />`, ou ne rien
+preciser du tout et laisser la valeur par defaut s'appliquer. Sur une prop de type chaine, la
+forme sans deux points est cette fois correcte, puisque la valeur voulue est bien un litteral.

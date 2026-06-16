@@ -1,6 +1,10 @@
 <script setup>
 import { ref, reactive, computed, watch } from 'vue'
 import { produits } from './data/produits.js'
+import ProduitCarte from './components/ProduitCarte.vue'
+
+// App.vue garde l'etat et les regles, ProduitCarte ne fait plus qu'afficher. Ce partage
+// est ce qui rend un composant reutilisable : il ne connait ni le panier, ni les filtres.
 
 const nomBoutique = 'Boutique Vue'
 const devise = 'EUR'
@@ -133,41 +137,22 @@ watch(
       Aucun produit ne correspond a la recherche "{{ recherche }}".
     </p>
 
+    <!-- Le v-for est porte par la cellule et non par ProduitCarte : le bouton doit etre
+         repete avec la carte, et il reste ici tant que l'enfant ne sait pas parler au
+         parent. On corrigera cela des l'etape suivante avec les evenements. -->
     <div class="grille" :class="{ compacte: preferences.vueCompacte }">
-      <article
-        v-for="produit in produitsAffiches"
-        :key="produit.id"
-        class="carte"
-        :class="{ indisponible: produit.stock === 0 }"
-        :title="produit.nom"
-      >
-        <img :src="produit.image" :alt="produit.nom" />
+      <div v-for="produit in produitsAffiches" :key="produit.id" class="cellule">
+        <ProduitCarte :produit="produit" :afficher-description="preferences.afficherDescriptions" />
 
-        <div class="carte-corps">
-          <h2>{{ produit.nom }}</h2>
-
-          <p v-show="preferences.afficherDescriptions" class="description">
-            {{ produit.description }}
-          </p>
-
-          <p class="prix">{{ produit.prix.toFixed(2) }} {{ devise }}</p>
-
-          <p v-if="produit.stock === 0" class="stock-rupture">Rupture de stock</p>
-          <p v-else-if="produit.stock <= 2" class="stock-faible">
-            Derniers exemplaires : {{ produit.stock }}
-          </p>
-          <p v-else class="stock-ok">En stock</p>
-
-          <button
-            type="button"
-            class="bouton-ajouter"
-            @click="ajouterAuPanier(produit)"
-            :disabled="produit.stock === 0"
-          >
-            Ajouter au panier
-          </button>
-        </div>
-      </article>
+        <button
+          type="button"
+          class="bouton-ajouter"
+          @click="ajouterAuPanier(produit)"
+          :disabled="produit.stock === 0"
+        >
+          Ajouter au panier
+        </button>
+      </div>
     </div>
 
     <section class="panier">
@@ -297,63 +282,9 @@ watch(
   gap: 0.7rem;
 }
 
-.carte {
-  background-color: #ffffff;
-  border: 1px solid #dde3e9;
-  border-radius: var(--rayon-bordure);
-  box-shadow: var(--ombre);
-  overflow: hidden;
-}
-
-.carte img {
-  display: block;
-  width: 100%;
-  height: 160px;
-  object-fit: cover;
-}
-
-.carte-corps {
-  padding: 1rem;
-}
-
-.carte-corps h2 {
-  font-size: 1.05rem;
-}
-
-.description {
-  color: #5b6b7b;
-  font-size: 0.9rem;
-  margin-top: 0.4rem;
-}
-
-.prix {
-  margin-top: 0.8rem;
-  font-weight: 700;
-  color: var(--couleur-principale);
-}
-
-.stock-rupture,
-.stock-faible,
-.stock-ok {
-  margin-top: 0.5rem;
-  font-size: 0.85rem;
-  font-weight: 600;
-}
-
-.stock-rupture {
-  color: #b91c1c;
-}
-
-.stock-faible {
-  color: #b45309;
-}
-
-.stock-ok {
-  color: #15803d;
-}
-
-.indisponible {
-  opacity: 0.55;
+.cellule {
+  display: flex;
+  flex-direction: column;
 }
 
 button {
@@ -375,7 +306,7 @@ button:disabled {
 
 .bouton-ajouter {
   width: 100%;
-  margin-top: 0.8rem;
+  margin-top: 0.6rem;
 }
 
 .panier {
