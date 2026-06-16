@@ -790,3 +790,83 @@ In `App.vue`, listen with `@dupliquer="ajouterAuPanier"`. The existing function 
 because the payload is a product object, the same shape `ajouterAuPanier` already expects. That
 reuse is a good sign: the child talks about what happened, not about how the parent should store
 it.
+
+
+## 12 Composition with slots
+
+### The problem
+
+The catalogue section and the cart section share a look: a white panel with a rounded border, a
+title bar and a footer line. The rules are duplicated in the scoped style of `App.vue`, once per
+section. Turning that into a component with props is possible in theory and quickly absurd in
+practice, because the content is not a string: the catalogue holds a filter bar and a grid of
+components, the cart holds a list or an empty message. A prop cannot carry markup.
+
+### The idea
+
+A slot is a hole in a child template that the parent fills with content. The default slot takes
+everything the parent puts between the component tags. Named slots take specific fragments, marked
+by `<template #nom>` on the parent side. Text written inside the slot tag serves as fallback when
+the parent provides nothing. The special `$slots` object lists the slots actually received, which
+lets a component skip a whole region rather than render it empty.
+
+Props pass data, slots pass content. That is the distinction to keep.
+
+### In this project
+
+`src/components/SectionPanneau.vue` has no props and no logic at all, only a layout:
+
+```html
+<section class="panneau">
+  <header><slot name="titre">Section</slot></header>
+  <div class="corps"><slot></slot></div>
+  <footer v-if="$slots.pied"><slot name="pied"></slot></footer>
+</section>
+```
+
+The word `Section` inside the title slot is the fallback. The `v-if="$slots.pied"` test matters
+visually: without it the footer would still be rendered with its border, its padding and its grey
+background even when there is nothing to show. All the panel styling lives in the scoped block of
+this file.
+
+`src/App.vue` wraps two regions in it. The catalogue passes `<template #titre>Catalogue</template>`,
+the filter bar, the search history and the grid of `ProduitCarte` as default content, and
+`<template #pied>{{ produitsAffiches.length }} produit(s) affiche(s)</template>`. The cart passes
+`Mon panier` as title, the `PanierLigne` list or the empty message as content, and the total inside
+the footer slot. The now redundant section rules are deleted from `App.vue`, and no business logic
+changes in this step.
+
+### Common mistake
+
+Expecting the slot content to be evaluated in the child scope. It is not: the expressions written
+between the component tags are compiled in the parent, so they see the parent state and cannot see
+the child variables. Passing data the other way requires a scoped slot, where the child exposes
+values on the slot tag and the parent receives them with `#nom="{ valeur }"`. The second mistake is
+forgetting the `$slots` test and shipping an empty bordered footer on every panel that has no
+footer.
+
+### Exercise
+
+Add an optional `actions` slot to `SectionPanneau.vue`, displayed in the header on the right of the
+title, and use it in the cart panel for an empty cart button.
+
+Solution. In the child, inside the existing header:
+
+```html
+<header>
+  <slot name="titre">Section</slot>
+  <span v-if="$slots.actions" class="actions"><slot name="actions"></slot></span>
+</header>
+```
+
+In `App.vue`, inside the cart panel:
+
+```html
+<template #actions>
+  <button type="button" :disabled="panier.length === 0" @click="panier = []">Vider</button>
+</template>
+```
+
+The catalogue panel provides no `actions` slot and therefore renders exactly as before, since the
+`v-if` skips the span entirely. Its compact view control stays where it already is, the checkbox
+bound to `preferences.vueCompacte` in the filter bar since step 07.

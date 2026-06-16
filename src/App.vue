@@ -3,10 +3,7 @@ import { ref, reactive, computed, watch } from 'vue'
 import { produits } from './data/produits.js'
 import ProduitCarte from './components/ProduitCarte.vue'
 import PanierLigne from './components/PanierLigne.vue'
-
-// App.vue garde l'etat et les regles, les composants enfants affichent et signalent.
-// Les signatures de ajouterAuPanier et retirerDuPanier n'ont pas bouge : elles recoivent
-// simplement leur argument depuis l'evenement au lieu du template.
+import SectionPanneau from './components/SectionPanneau.vue'
 
 const nomBoutique = 'Boutique Vue'
 const devise = 'EUR'
@@ -95,64 +92,70 @@ watch(
   </header>
 
   <main class="contenu">
-    <div class="filtres">
-      <div class="champ">
-        <label for="recherche">Rechercher</label>
-        <input
-          id="recherche"
-          type="search"
-          v-model.trim="recherche"
-          placeholder="Rechercher un produit"
+    <!-- SectionPanneau ne recoit aucune donnee, il recoit du contenu. C'est ce qui lui
+         permet d'habiller aussi bien le catalogue que le panier sans rien savoir d'eux. -->
+    <SectionPanneau>
+      <template #titre>Catalogue</template>
+
+      <div class="filtres">
+        <div class="champ">
+          <label for="recherche">Rechercher</label>
+          <input
+            id="recherche"
+            type="search"
+            v-model.trim="recherche"
+            placeholder="Rechercher un produit"
+          />
+        </div>
+
+        <div class="champ">
+          <label for="tri">Trier par</label>
+          <select id="tri" v-model="triSelectionne">
+            <option value="nom">Nom</option>
+            <option value="prix-croissant">Prix croissant</option>
+            <option value="prix-decroissant">Prix decroissant</option>
+          </select>
+        </div>
+
+        <label class="champ-case">
+          <input type="checkbox" v-model="preferences.afficherDescriptions" />
+          Afficher les descriptions
+        </label>
+
+        <label class="champ-case">
+          <input type="checkbox" v-model="preferences.vueCompacte" />
+          Vue compacte
+        </label>
+      </div>
+
+      <p v-if="recherche" class="apercu-liaison">Recherche en cours : {{ recherche }}</p>
+
+      <div v-if="historiqueRecherches.length" class="historique">
+        <span>Recherches recentes :</span>
+        <ul>
+          <li v-for="terme in historiqueRecherches" :key="terme">{{ terme }}</li>
+        </ul>
+      </div>
+
+      <p v-if="produitsAffiches.length === 0">
+        Aucun produit ne correspond a la recherche "{{ recherche }}".
+      </p>
+
+      <div class="grille" :class="{ compacte: preferences.vueCompacte }">
+        <ProduitCarte
+          v-for="produit in produitsAffiches"
+          :key="produit.id"
+          :produit="produit"
+          :afficher-description="preferences.afficherDescriptions"
+          @ajouter="ajouterAuPanier"
         />
       </div>
 
-      <div class="champ">
-        <label for="tri">Trier par</label>
-        <select id="tri" v-model="triSelectionne">
-          <option value="nom">Nom</option>
-          <option value="prix-croissant">Prix croissant</option>
-          <option value="prix-decroissant">Prix decroissant</option>
-        </select>
-      </div>
+      <template #pied>{{ produitsAffiches.length }} produit(s) affiche(s)</template>
+    </SectionPanneau>
 
-      <label class="champ-case">
-        <input type="checkbox" v-model="preferences.afficherDescriptions" />
-        Afficher les descriptions
-      </label>
-
-      <label class="champ-case">
-        <input type="checkbox" v-model="preferences.vueCompacte" />
-        Vue compacte
-      </label>
-    </div>
-
-    <p v-if="recherche" class="apercu-liaison">Recherche en cours : {{ recherche }}</p>
-
-    <div v-if="historiqueRecherches.length" class="historique">
-      <span>Recherches recentes :</span>
-      <ul>
-        <li v-for="terme in historiqueRecherches" :key="terme">{{ terme }}</li>
-      </ul>
-    </div>
-
-    <p v-if="produitsAffiches.length === 0">
-      Aucun produit ne correspond a la recherche "{{ recherche }}".
-    </p>
-
-    <!-- Les donnees descendent par les attributs lies, les intentions remontent par les
-         evenements ecoutes avec @. Le parent reste le seul a modifier le panier. -->
-    <div class="grille" :class="{ compacte: preferences.vueCompacte }">
-      <ProduitCarte
-        v-for="produit in produitsAffiches"
-        :key="produit.id"
-        :produit="produit"
-        :afficher-description="preferences.afficherDescriptions"
-        @ajouter="ajouterAuPanier"
-      />
-    </div>
-
-    <section class="panier">
-      <h2>Mon panier</h2>
+    <SectionPanneau>
+      <template #titre>Mon panier</template>
 
       <p v-if="panier.length === 0">Votre panier est vide.</p>
 
@@ -166,8 +169,10 @@ watch(
         />
       </form>
 
-      <p class="total">Total : {{ totalPanier.toFixed(2) }} {{ devise }}</p>
-    </section>
+      <template #pied>
+        <strong>Total : {{ totalPanier.toFixed(2) }} {{ devise }}</strong>
+      </template>
+    </SectionPanneau>
   </main>
 </template>
 
@@ -207,10 +212,10 @@ watch(
   align-items: flex-end;
   flex-wrap: wrap;
   gap: 1rem;
-  background-color: #ffffff;
-  border: 1px solid #dde3e9;
+  background-color: #f8fafc;
+  border: 1px solid #e2e8f0;
   border-radius: var(--rayon-bordure);
-  padding: 1rem;
+  padding: 0.8rem;
   margin-bottom: 1rem;
 }
 
@@ -280,22 +285,4 @@ watch(
   gap: 0.7rem;
 }
 
-.panier {
-  margin-top: 2rem;
-  background-color: #ffffff;
-  border: 1px solid #dde3e9;
-  border-radius: var(--rayon-bordure);
-  padding: 1rem;
-}
-
-.panier h2 {
-  font-size: 1.1rem;
-  margin-bottom: 0.6rem;
-}
-
-.total {
-  margin-top: 0.8rem;
-  font-weight: 700;
-  text-align: right;
-}
 </style>
