@@ -554,3 +554,79 @@ The gain is not performance, since the comparison is trivial. It is that the def
 cart now lives in one place. If the rule later becomes "no line with a positive quantity", every
 template that used the computed follows automatically, while inline conditions would each have to
 be found and edited.
+
+
+## 09 Reacting to changes with watch
+
+### The problem
+
+Some reactions to a change produce no value at all. Saving the cart to `localStorage`, recording the
+last searches, logging a request, starting a timer: none of these can be expressed as a `computed`,
+because there is nothing to display at the end. Forcing them into a getter is worse than useless,
+since a getter is expected to be pure and may run more often than you think.
+
+### The idea
+
+`watch` takes a reactive source, a callback receiving the new and the previous value, and an options
+object. The callback runs after the source changes, which is the right place for a side effect. The
+`deep` option extends observation to the inside of an object or an array, at the cost of a full
+traversal on each check.
+
+The distinction to keep is short. `computed` answers the question "what value?", `watch` answers the
+question "what should happen when this changes?".
+
+### In this project
+
+`src/App.vue` imports `watch` and adds `const historiqueRecherches = ref([])`. The
+first watcher records searches of at least three characters, removing any earlier occurrence of the
+same term before putting it back on top and cutting the list to three entries:
+
+```js
+watch(recherche, (nouvelle, ancienne) => {
+  if (nouvelle.length < 3) return
+  const sansDoublon = historiqueRecherches.value.filter((terme) => terme !== nouvelle)
+  historiqueRecherches.value = [nouvelle, ...sansDoublon].slice(0, 3)
+})
+```
+
+The `ancienne` parameter is unused here and kept on purpose to show that `watch` always provides
+it. The history is displayed under the filter bar with `v-if="historiqueRecherches.length"` and a
+`v-for`.
+
+The second watcher persists the cart:
+
+```js
+watch(panier, (nouveauPanier) => {
+  localStorage.setItem('panier', JSON.stringify(nouveauPanier))
+}, { deep: true })
+```
+
+Without `deep`, this callback would only fire if `panier.value` were replaced by another array. The
+cart is modified with `push` and `splice`, which mutate the existing array, so the option is
+required. Reading that saved value back at startup is not done yet; it belongs to the lifecycle
+hooks of step 13.
+
+### Common mistake
+
+Passing the value instead of the source, as in `watch(recherche.value, ...)`. That hands `watch` a
+plain string, which cannot be tracked, and the callback never runs. The source must be the ref
+itself, a getter function such as `() => preferences.afficherDescriptions`, or an array of sources.
+The second mistake is enabling `deep` everywhere by reflex: on a large structure the traversal is
+not free, and it is often cheaper to watch a specific getter.
+
+### Exercise
+
+Persist the sort choice so it can be restored later, and explain why `deep` is not needed here.
+
+Solution.
+
+```js
+watch(triSelectionne, (nouveauTri) => {
+  localStorage.setItem('tri', nouveauTri)
+})
+```
+
+`triSelectionne` holds a string. A string cannot be modified in place, only replaced, so any change
+is a change of the ref itself and the watcher fires without any option. `deep` is only relevant
+when the watched value is an object or an array whose interior can change while the reference stays
+the same.

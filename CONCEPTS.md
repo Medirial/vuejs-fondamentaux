@@ -660,3 +660,90 @@ const panierParCategorie = computed(() => {
 `v-for` accepte un objet et fournit alors la valeur puis la cle. Le calcul ne s'execute que
 lorsque le panier change, et l'objet renvoye est recree a chaque fois, ce qui evite toute
 accumulation de comptes obsoletes.
+
+
+## 09 Observer les changements avec watch
+
+### Le probleme
+
+Deux besoins nouveaux ne rentrent pas dans le moule de `computed`. Le premier consiste a garder
+une trace des recherches saisies, donc a accumuler au fil des changements plutot qu'a calculer a
+partir de l'etat courant. Le second est d'ecrire le panier dans `localStorage`, une action sur le
+monde exterieur. Une propriete calculee doit rester pure, ces deux cas demandent autre chose.
+
+### Le principe
+
+`watch(source, callback)` execute une fonction quand une source reactive change. La source peut
+etre une `ref`, une fonction accesseur ou un tableau de sources, et le callback recoit la
+nouvelle puis l'ancienne valeur.
+
+Par defaut, `watch` est superficiel sur une `ref` contenant un tableau ou un objet: il ne se
+declenche que si la propriete `value` est reaffectee. Les mutations internes, `push` ou `splice`,
+passent inapercues. L'option `{ deep: true }` demande a Vue de surveiller aussi l'interieur de la
+structure, au prix d'un parcours recursif a chaque comparaison.
+
+La distinction avec `computed` tient en deux questions: `computed` repond a quelle valeur et son
+resultat s'affiche, `watch` repond a que faire quand cela change et son resultat est un effet.
+
+### Dans le projet
+
+`src/App.vue` importe `watch` et ajoute `const historiqueRecherches = ref([])`.
+
+```js
+watch(recherche, (nouvelle, ancienne) => {
+  if (nouvelle.length < 3) {
+    return
+  }
+  const sansDoublon = historiqueRecherches.value.filter((terme) => terme !== nouvelle)
+  historiqueRecherches.value = [nouvelle, ...sansDoublon].slice(0, 3)
+})
+```
+
+Le seuil de trois caracteres evite d'enregistrer chaque frappe intermediaire. Le filtre retire
+l'entree existante avant de la remettre en tete, ce qui supprime les doublons tout en remontant
+le terme reutilise. Le parametre `ancienne` montre seulement que `watch` le fournit toujours.
+
+Le second observateur assure la persistance:
+
+```js
+watch(
+  panier,
+  (nouveauPanier) => {
+    localStorage.setItem('panier', JSON.stringify(nouveauPanier))
+  },
+  { deep: true }
+)
+```
+
+Sans `deep`, il ne se declencherait jamais, puisque `ajouterAuPanier` fait `push` et
+`retirerDuPanier` fait `splice`. L'historique s'affiche sous la barre de filtres avec
+`v-if="historiqueRecherches.length"` et un `v-for`.
+
+La relecture de cette sauvegarde n'existe pas encore, recharger la page repart d'un panier vide:
+l'etape 13 comblera ce manque avec `onMounted`.
+
+### Piege courant
+
+Croire qu'un `watch` sur un tableau se declenche apres un `push`. Sans `deep`, rien ne se passe
+et la sauvegarde ne contient jamais que l'etat initial. Autre erreur frequente, passer
+`watch(panier.value, ...)`: la source devient le tableau brut au moment de l'appel, et remplacer
+`panier.value` par un autre tableau rompt definitivement l'observation.
+
+### Exercice
+
+Afficher un message dans la console chaque fois que le total du panier depasse 200 EUR, sans
+observer le tableau lui-meme.
+
+Solution.
+
+```js
+watch(totalPanier, (nouveauTotal, ancienTotal) => {
+  if (nouveauTotal > 200 && ancienTotal <= 200) {
+    console.log('Le panier depasse 200 EUR, la livraison est offerte.')
+  }
+})
+```
+
+Observer la valeur calculee plutot que le panier evite `deep` entierement: `totalPanier` est un
+nombre, donc sa comparaison est immediate. La double condition sur l'ancienne valeur garantit
+que le message n'apparait qu'au franchissement du seuil, et non a chaque ajout au-dela.
