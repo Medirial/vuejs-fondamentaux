@@ -1117,3 +1117,90 @@ ajouter(produit) {
 
 The views keep calling `storePanier.ajouter` with the same argument and reading `storePanier.total`
 the same way. Having a single write path is what makes a change of this kind local.
+
+
+## 16 Loading products from an API
+
+### The problem
+
+The six products come from a file bundled with the application, so they are available instantly and
+never fail. Real data arrives over the network: it takes time, it can fail, and it comes in whatever
+shape the server chose. Rendering it means handling three situations rather than one, and none of
+them can be ignored. A grid that stays empty for a second while a request is in flight reads as an
+empty catalogue.
+
+### The idea
+
+Any remote read needs three pieces of state next to each other: the data, a flag saying the request
+is still running, and the error if it failed. `fetch` returns a promise, so the call goes in an
+`async` function wrapped in `try`, `catch` and `finally`. The `finally` block is where the loading
+flag is cleared, because it runs on both paths.
+
+Converting the payload into the shape the components already use, right at the boundary, is what
+keeps a change of provider from spreading through every template.
+
+### In this project
+
+`src/views/CatalogueVue.vue` replaces the static import with a remote load. The local
+array is still imported, renamed `produitsLocaux`, because it becomes the fallback:
+
+```js
+const produits = ref([])
+const chargement = ref(true)
+const erreur = ref(null)
+```
+
+`versProduitInterne(item)` maps the API fields onto the internal ones, `item.title` to `nom`,
+`item.price` to `prix`, `item.category` to `categorie`, and derives a plausible `stock` from
+`item.rating.count % 9`, guarded because the field may be missing. `chargerProduits` calls
+`fetch('https://fakestoreapi.com/products?limit=6')` and checks the response before parsing:
+
+```js
+if (!reponse.ok) throw new Error('Reponse du serveur : ' + reponse.status)
+const donnees = await reponse.json()
+produits.value = donnees.map(versProduitInterne)
+```
+
+The `catch` block fills `erreur` with a readable message and falls back to `produitsLocaux`, so the
+application stays usable offline. The `finally` block sets `chargement.value = false`.
+`onMounted(chargerProduits)` triggers the load.
+
+The template gains `<p v-if="chargement">Chargement des produits...</p>`, an error line under
+`v-else-if`, and wraps the grid in `<template v-if="!chargement">`. The `produitsAffiches` computed
+now reads `produits.value` instead of the imported array, the filters and the Pinia store are
+untouched, and `src/data/produits.js` stays in the project as the fallback source.
+`ProduitDetailVue.vue` still reads the local array at this step.
+
+### Common mistake
+
+Assuming `fetch` rejects on an HTTP error. It does not: a 404 or a 500 resolves normally, and only a
+network failure rejects. Without the `reponse.ok` check the code parses an error page as JSON and
+fails somewhere far from the cause. The second mistake is clearing the loading flag inside `try`
+only, which leaves the spinner forever when the request throws.
+
+### Exercise
+
+Prevent a slow request from hanging the interface indefinitely by aborting it after five seconds.
+
+Solution. Use `AbortController`, which `fetch` accepts through its `signal` option:
+
+```js
+const controleur = new AbortController()
+const minuteur = setTimeout(() => controleur.abort(), 5000)
+
+try {
+  const reponse = await fetch('https://fakestoreapi.com/products?limit=6', {
+    signal: controleur.signal
+  })
+  ...
+} catch (probleme) {
+  erreur.value = 'Chargement distant impossible (' + probleme.message + ').'
+  produits.value = produitsLocaux
+} finally {
+  clearTimeout(minuteur)
+  chargement.value = false
+}
+```
+
+An abort raises an error, so it lands in the existing `catch` and the local fallback applies without
+any further change. Clearing the timer in `finally` matters as much as clearing the loading flag.

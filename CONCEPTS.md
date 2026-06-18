@@ -1263,3 +1263,90 @@ lignesTriees: (state) => [...state.lignes].sort((a, b) => b.prix - a.prix)
 La copie par spread est indispensable pour la meme raison qu'a l'etape 08: `sort` trie sur place
 et modifierait `state.lignes`, ce qui reviendrait a muter l'etat depuis un getter. Le resultat est
 mis en cache et recalcule quand le tableau change, comme n'importe quelle valeur derivee.
+
+
+## 16 Charger les produits depuis une API
+
+### Le probleme
+
+Le catalogue lit un tableau ecrit en dur dans `src/data/produits.js`. Un appel reseau change la
+nature du probleme: la reponse n'est pas immediate, elle peut echouer, et sa forme ne correspond
+pas a celle attendue par les composants. Afficher une grille vide pendant l'attente laisse de
+plus croire que le catalogue ne contient rien.
+
+### Le principe
+
+Trois etats accompagnent tout appel reseau: les donnees, l'indicateur d'attente et l'erreur
+eventuelle. Ce sont trois refs, et le template choisit quoi afficher a partir d'elles.
+`fetch` renvoie une promesse qui se resout des que les en-tetes arrivent, y compris pour un code
+404 ou 500, et ne rejette que sur une panne reseau. C'est donc au code de tester `reponse.ok` et
+de lever lui-meme une erreur, sinon la lecture du JSON echoue plus loin et plus obscurement.
+
+La structure `try / catch / finally` convient exactement: le `try` contient le chemin nominal, le
+`catch` renseigne l'erreur et applique un repli, le `finally` eteint l'indicateur d'attente dans
+tous les cas. Traduire une fois pour toutes la reponse vers la forme interne evite enfin
+d'adapter chaque template aux noms de champs du fournisseur.
+
+### Dans le projet
+
+`src/views/CatalogueVue.vue` remplace l'import statique par un chargement:
+
+```js
+const produits = ref([])
+const chargement = ref(true)
+const erreur = ref(null)
+
+async function chargerProduits() {
+  chargement.value = true
+  erreur.value = null
+  try {
+    const reponse = await fetch('https://fakestoreapi.com/products?limit=6')
+    if (!reponse.ok) throw new Error('Reponse du serveur : ' + reponse.status)
+    const donnees = await reponse.json()
+    produits.value = donnees.map(versProduitInterne)
+  } catch (probleme) {
+    erreur.value = 'Chargement distant impossible (' + probleme.message + ').'
+    produits.value = produitsLocaux
+  } finally {
+    chargement.value = false
+  }
+}
+
+onMounted(chargerProduits)
+```
+
+`versProduitInterne(item)` convertit `title` en `nom`, `price` en `prix`, `category` en
+`categorie` et fabrique un stock via `item.rating.count % 9`. Le tableau local, importe sous le
+nom `produitsLocaux`, sert de repli.
+
+Le template affiche `<p v-if="chargement">Chargement des produits...</p>`, puis
+`<p v-else-if="erreur" class="erreur">{{ erreur }} Affichage des produits locaux.</p>`, et
+enveloppe la grille dans `<template v-if="!chargement">`. Les filtres et le store Pinia sont
+inchanges, `produitsAffiches` bouclant desormais sur `produits.value`. `ProduitDetailVue.vue`
+continue de lire le tableau local, ce que l'etape 17 corrigera.
+
+### Piege courant
+
+Se fier a `fetch` pour signaler une erreur HTTP. Sans le test sur `reponse.ok`, un 404 poursuit
+son chemin et `reponse.json()` echoue sur une page HTML, avec un message qui ne mentionne ni l'URL
+ni le code. Second piege, oublier le `finally`: `chargement` reste alors vrai apres une erreur et
+l'ecran affiche indefiniment le message d'attente.
+
+### Exercice
+
+Interrompre l'appel s'il depasse cinq secondes.
+
+Solution.
+
+```js
+const controleur = new AbortController()
+setTimeout(() => controleur.abort(), 5000)
+
+const reponse = await fetch('https://fakestoreapi.com/products?limit=6', {
+  signal: controleur.signal
+})
+```
+
+L'annulation fait rejeter la promesse avec une erreur nommee `AbortError`, qui tombe dans le
+`catch` existant et declenche donc le repli local sans traitement supplementaire. Le controleur
+peut aussi etre appele depuis `onUnmounted` pour abandonner un appel encore en vol.

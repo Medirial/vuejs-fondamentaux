@@ -18,5 +18,5 @@ et que son exercice, decrit dans [CONCEPTS.md](./CONCEPTS.md), est fait.
 - [x] step-13-cycle-de-vie : relire le panier sauvegarde dans onMounted et nettoyer le minuteur dans onUnmounted
 - [x] step-14-vue-router : decouper l'application en cinq vues routees avec RouterLink, RouterView et un parametre d'URL
 - [x] step-15-pinia-store-panier : centraliser le panier dans un store Pinia avec state, getters et actions
-- [ ] step-16-appel-api-fetch : charger les produits par fetch avec etats de chargement, d'erreur et repli local
+- [x] step-16-appel-api-fetch : charger les produits par fetch avec etats de chargement, d'erreur et repli local
 - [ ] step-17-composable-personnalise : extraire le chargement dans useProduits et le reutiliser dans deux vues
