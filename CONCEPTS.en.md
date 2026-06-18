@@ -870,3 +870,87 @@ In `App.vue`, inside the cart panel:
 The catalogue panel provides no `actions` slot and therefore renders exactly as before, since the
 `v-if` skips the span entirely. Its compact view control stays where it already is, the checkbox
 bound to `preferences.vueCompacte` in the filter bar since step 07.
+
+
+## 13 Component lifecycle hooks
+
+### The problem
+
+Step 09 saves the cart to `localStorage` on every change, and step 13 opens with that saving being
+useless: nothing reads it back, so a page reload still starts with an empty cart. The reading has to
+happen once, at the right moment, not on every render and not before the component exists. The same
+question arises for anything with a duration, such as a rotating banner driven by `setInterval`:
+where does it start, and, more importantly, who stops it?
+
+### The idea
+
+A component goes through phases, and Vue exposes functions to hook into them. `onMounted` runs once
+after the component has been inserted into the DOM, which is where initial reads, measurements and
+subscriptions belong. `onUnmounted` runs just before it is destroyed, and it exists so that
+everything started in the first hook can be undone. A timer, a listener or an open connection that
+survives its component keeps writing into state nobody displays any more.
+
+### In this project
+
+`src/App.vue` imports `onMounted` and `onUnmounted`. The mount hook does three things.
+It sets `document.title = nomBoutique`. It reads the saved cart back, guarded because stored JSON
+can be corrupted by hand or left over from an older version:
+
+```js
+const sauvegarde = localStorage.getItem('panier')
+if (sauvegarde) {
+  try {
+    const donnees = JSON.parse(sauvegarde)
+    if (Array.isArray(donnees)) panier.value = donnees
+  } catch (erreur) {
+    console.warn('Panier sauvegarde illisible, on repart avec un panier vide.')
+  }
+}
+```
+
+The `Array.isArray` check is as important as the `try`, since valid JSON is not necessarily the
+shape the application expects. Third, it starts the promotional rotation over the three entries of
+the `messages` array, advancing `messageIndex` every four seconds with the modulo operator.
+
+The interval identifier is declared with `let intervalId = null` at setup level, not inside the
+hook, so that `onUnmounted(() => clearInterval(intervalId))` can reach it. The current message is
+displayed by a banner at the top of the template, `{{ messages[messageIndex] }}`. No file is
+created in this step, and the components of steps 10 to 12 are untouched. The cart now survives a
+reload, which closes the loop opened in step 09.
+
+### Common mistake
+
+Starting an effect without cleaning it up. In an application with a single root component the leak
+is invisible, since the component lives as long as the page. As soon as routing arrives in step 14
+and views are mounted and unmounted, a forgotten interval keeps running behind every navigation and
+they accumulate. The other mistake is expecting `onMounted` to be the place for asynchronous data
+the first render depends on: the render already happened, so the template must handle the state
+where the data is not there yet.
+
+### Exercise
+
+Pause the rotation while the browser tab is hidden, and restore it when it becomes visible again.
+
+Solution. Register a listener in the same hook and remove it in the other one:
+
+```js
+function surVisibilite() {
+  if (document.hidden) {
+    clearInterval(intervalId)
+    intervalId = null
+  } else if (intervalId === null) {
+    intervalId = setInterval(() => {
+      messageIndex.value = (messageIndex.value + 1) % messages.length
+    }, 4000)
+  }
+}
+
+onMounted(() => document.addEventListener('visibilitychange', surVisibilite))
+onUnmounted(() => {
+  document.removeEventListener('visibilitychange', surVisibilite)
+  clearInterval(intervalId)
+})
+```
+
+The `intervalId === null` test avoids starting a second timer if the event fires twice, which would
+make the banner advance at double speed.

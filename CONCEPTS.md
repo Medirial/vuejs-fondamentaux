@@ -1006,3 +1006,90 @@ Solution.
 Le bouton est ecrit dans `App.vue` et manipule donc `recherche`, une donnee du parent, alors qu'il
 s'affiche a l'interieur de l'enfant. La vue compacte garde sa case a cocher dans la barre de
 filtres. Le test sur `$slots.actions` garde le panneau propre pour les zones sans actions.
+
+
+## 13 Cycle de vie des composants
+
+### Le probleme
+
+Le `watch` de l'etape 09 ecrit fidelement le panier dans `localStorage`, mais rien ne le relit:
+un rechargement repart d'un panier vide. Le code de `<script setup>` s'execute avant que le
+composant existe dans la page, il ne peut donc ni toucher au DOM reel ni supposer que l'affichage
+est en place. Et si l'on demarre un minuteur, il faut un endroit pour l'arreter.
+
+### Le principe
+
+Un composant traverse des etapes: creation, montage dans le document, mises a jour, demontage.
+La Composition API expose des fonctions qui enregistrent un rappel pour ces moments. `onMounted`
+s'execute une fois le composant insere dans le document, c'est la que l'on lit le stockage, que
+l'on lance un appel reseau ou un minuteur. `onUnmounted` s'execute juste avant la disparition du
+composant et sert au nettoyage.
+
+La regle qui accompagne ces deux hooks est symetrique: tout effet demarre doit etre arrete. Un
+`setInterval` ou un `addEventListener` sur `window` laisse en place continue de tourner apres la
+disparition du composant et ecrit dans un etat que plus personne n'affiche. Ces fonctions doivent
+enfin etre appelees de facon synchrone dans le `setup`, jamais apres un `await`.
+
+### Dans le projet
+
+`src/App.vue` importe `onMounted` et `onUnmounted` et declare le bandeau tournant:
+un tableau `messages` de trois textes, `const messageIndex = ref(0)` et `let intervalId = null`,
+cette derniere a la racine du setup pour que les deux hooks y accedent.
+
+```js
+onMounted(() => {
+  document.title = nomBoutique
+
+  const sauvegarde = localStorage.getItem('panier')
+  if (sauvegarde) {
+    try {
+      const donnees = JSON.parse(sauvegarde)
+      if (Array.isArray(donnees)) panier.value = donnees
+    } catch (erreur) {
+      console.warn('Panier sauvegarde illisible, on repart avec un panier vide.')
+    }
+  }
+
+  intervalId = setInterval(() => {
+    messageIndex.value = (messageIndex.value + 1) % messages.length
+  }, 4000)
+})
+
+onUnmounted(() => {
+  clearInterval(intervalId)
+})
+```
+
+Le `try/catch` protege le demarrage: un contenu de stockage corrompu ferait echouer `JSON.parse`
+et empecherait tout l'affichage. Le test `Array.isArray` refuse une donnee valide mais de
+mauvaise forme. Le template affiche `<p class="bandeau">{{ messages[messageIndex] }}</p>` au-dessus
+de l'en-tete. Le panier survit desormais a un rechargement, la boucle etant complete: le `watch`
+ecrit, `onMounted` relit. Les composants des etapes 10 a 12 sont inchanges.
+
+### Piege courant
+
+Oublier `clearInterval`. Le symptome est trompeur: tout fonctionne tant que le composant reste
+affiche, et les fuites n'apparaissent qu'apres plusieurs navigations, sous forme de minuteurs
+cumules qui accelerent le defilement du bandeau. Second piege, lire une valeur du DOM directement
+dans `<script setup>`: le composant n'est pas monte et la recherche renvoie `null`.
+
+### Exercice
+
+Masquer les descriptions lorsque l'utilisateur appuie sur la touche Echap.
+
+Solution.
+
+```js
+function surTouche(evenement) {
+  if (evenement.key === 'Escape') {
+    preferences.afficherDescriptions = false
+  }
+}
+
+onMounted(() => window.addEventListener('keydown', surTouche))
+onUnmounted(() => window.removeEventListener('keydown', surTouche))
+```
+
+La fonction est nommee et declaree en dehors des hooks, condition necessaire pour que
+`removeEventListener` recoive exactement la meme reference que `addEventListener`. Deux fonctions
+flechees ecrites en ligne creeraient deux references differentes et l'ecouteur resterait en place.
