@@ -1093,3 +1093,90 @@ onUnmounted(() => window.removeEventListener('keydown', surTouche))
 La fonction est nommee et declaree en dehors des hooks, condition necessaire pour que
 `removeEventListener` recoive exactement la meme reference que `addEventListener`. Deux fonctions
 flechees ecrites en ligne creeraient deux references differentes et l'ecouteur resterait en place.
+
+
+## 14 Navigation avec Vue Router
+
+### Le probleme
+
+Toute l'application tient dans une seule page: le catalogue et le panier s'empilent, aucune fiche
+produit n'existe et aucune adresse ne designe un ecran precis. Impossible donc de partager le
+lien d'un produit ou d'utiliser le bouton retour du navigateur.
+
+### Le principe
+
+Vue Router associe des chemins d'URL a des composants. `createRouter` recoit un mode d'historique
+et une liste de routes, puis s'installe sur l'application par `use(router)`. `createWebHistory`
+produit des URL propres, sans diese, en s'appuyant sur l'API History du navigateur. La
+contrepartie est cote serveur: en production, toutes les adresses doivent renvoyer `index.html`,
+sinon un rechargement direct sur `/panier` donne une erreur 404.
+
+Le composant `RouterLink` genere une balise `<a>` mais intercepte le clic pour eviter le
+rechargement complet, et pose la classe `router-link-active`. `RouterView` marque l'emplacement ou
+la vue correspondant a l'URL courante est rendue. Nommer les routes evite d'ecrire des URL en dur,
+et un segment dynamique `:id` se lit par `useRoute().params.id`, toujours sous forme de chaine.
+
+### Dans le projet
+
+`src/router/index.js` declare cinq routes:
+
+```js
+const routes = [
+  { path: '/', name: 'accueil', component: AccueilVue },
+  { path: '/catalogue', name: 'catalogue', component: CatalogueVue },
+  { path: '/produit/:id', name: 'produit', component: ProduitDetailVue },
+  { path: '/panier', name: 'panier', component: PanierVue },
+  { path: '/:chemin(.*)', name: 'non-trouve', component: NonTrouveVue }
+]
+```
+
+La route attrape-tout reste en dernier, l'ordre de declaration departageant les egalites.
+`src/main.js` devient `createApp(App).use(router).mount('#app')`, et
+`package.json` ajoute `vue-router` en `^4.3.0`.
+
+Cinq vues apparaissent dans `src/views/`. `CatalogueVue.vue` reprend la barre de
+filtres, `produitsAffiches` et la grille, tandis que `ProduitDetailVue.vue` lit le parametre:
+
+```js
+const produit = computed(() => {
+  const identifiant = Number(route.params.id)
+  return produits.find((element) => element.id === identifiant)
+})
+```
+
+`PanierVue.vue` affiche les lignes et le total, `AccueilVue.vue` presente la boutique et
+`NonTrouveVue.vue` propose un retour a l'accueil. `ProduitCarte.vue` rend le nom cliquable via
+`<RouterLink :to="{ name: 'produit', params: { id: produit.id } }">`.
+
+`src/App.vue` se reduit au bandeau, aux hooks de l'etape 13, a une barre de
+`RouterLink` et a `<RouterView :panier="panier" @ajouter="..." @retirer="..." />`. Ces attributs
+sont transmis a toutes les vues, y compris `NonTrouveVue` qui doit declarer une prop `panier`
+dont elle n'a aucun usage. Cette lourdeur est le probleme que l'etape 15 resout.
+
+### Piege courant
+
+Comparer `route.params.id` avec `===` a un identifiant numerique. Un parametre d'URL est toujours
+une chaine, donc `'3' === 3` est faux et le `find` ne trouve rien, sans erreur ni message.
+`Number()` regle le cas. Second piege, placer la route attrape-tout avant les autres: seule la
+page introuvable s'affiche alors.
+
+### Exercice
+
+Ajouter une route `/categorie/:nom` affichant les produits d'une seule categorie.
+
+Solution.
+
+```js
+{ path: '/categorie/:nom', name: 'categorie', component: CategorieVue }
+```
+
+```js
+const route = useRoute()
+const produitsCategorie = computed(() =>
+  produits.filter((produit) => produit.categorie === route.params.nom)
+)
+```
+
+Le parametre etant ici une chaine, aucune conversion n'est necessaire. Le `computed` depend de
+`route.params`, qui est reactif: naviguer de `/categorie/audio` a `/categorie/ecrans` reutilise
+le composant et met la liste a jour, sans remontage.

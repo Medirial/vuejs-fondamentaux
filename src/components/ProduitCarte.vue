@@ -1,5 +1,6 @@
 <script setup>
 import { computed } from 'vue'
+import { RouterLink } from 'vue-router'
 
 // defineProps declare le contrat d'entree du composant, defineEmits celui de sortie.
 // Le type et le required ne sont pas decoratifs : Vue previent dans la console si le
@@ -32,7 +33,13 @@ const estIndisponible = computed(() => props.produit.stock === 0)
     <img :src="produit.image" :alt="produit.nom" />
 
     <div class="carte-corps">
-      <h2>{{ produit.nom }}</h2>
+      <!-- L'objet passe a :to est resolu par le router a partir du nom de la route.
+           On evite ainsi d'ecrire '/produit/' + produit.id un peu partout. -->
+      <h2>
+        <RouterLink :to="{ name: 'produit', params: { id: produit.id } }">
+          {{ produit.nom }}
+        </RouterLink>
+      </h2>
 
       <p v-show="afficherDescription" class="description">
         {{ produit.description }}
@@ -80,6 +87,15 @@ const estIndisponible = computed(() => props.produit.stock === 0)
 
 .carte-corps h2 {
   font-size: 1.05rem;
+}
+
+.carte-corps h2 a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.carte-corps h2 a:hover {
+  text-decoration: underline;
 }
 
 .description {
