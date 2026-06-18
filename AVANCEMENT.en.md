@@ -16,7 +16,7 @@ Tick a step once its branch is checked out, the code is understood and the exerc
 - [x] step-11-emission-evenements : sends intent back up with defineEmits, from ProduitCarte.vue and the new PanierLigne.vue
 - [x] step-12-slots : introduces SectionPanneau.vue, a layout component driven by a default slot and the named slots titre and pied
 - [x] step-13-cycle-de-vie : restores the saved cart and rotates a promotional banner in onMounted, then cleans up in onUnmounted
-- [ ] step-14-vue-router : splits the application into five routed views with Vue Router, including a dynamic /produit/:id route
+- [x] step-14-vue-router : splits the application into five routed views with Vue Router, including a dynamic /produit/:id route
 - [ ] step-15-pinia-store-panier : centralises the cart in a Pinia store with state, getters and actions, removing the props passed through RouterView
 - [ ] step-16-appel-api-fetch : loads the products from a public API with fetch, handling loading, error and local fallback
 - [ ] step-17-composable-personnalise : extracts the loading logic into useProduits() and reuses it in two views

@@ -954,3 +954,88 @@ onUnmounted(() => {
 
 The `intervalId === null` test avoids starting a second timer if the event fires twice, which would
 make the banner advance at double speed.
+
+
+## 14 Navigation with Vue Router
+
+### The problem
+
+Everything is on one screen: the filter bar, the catalogue, the cart, and soon a product detail
+view. Toggling regions with `v-if` would work for two of them and fail on the things users expect
+from a web application. A cart cannot be bookmarked, a product cannot be shared as a link, and the
+back button leaves the site instead of going back one screen. What is missing is an address for
+each state of the interface.
+
+### The idea
+
+Vue Router maps URLs to components. Routes are declared once, with a path, a name and a component.
+`RouterLink` renders a real anchor but intercepts the click, so navigation happens without a full
+page reload. `RouterView` marks the place where the matched component is rendered. A path segment
+prefixed with a colon is a parameter, readable inside the view through `useRoute()`.
+
+Naming routes is what keeps URLs out of templates: links refer to a name and a parameter object, so
+changing a path later touches only the router file.
+
+### In this project
+
+`src/router/index.js` declares five routes: `/` for `AccueilVue.vue`, `/catalogue`,
+`/produit/:id`, `/panier`, and the catch all `'/:chemin(.*)'` for `NonTrouveVue.vue`, which must
+stay last since order decides on ties. The router is built with `createWebHistory()`, which produces
+clean URLs and requires the production server to return `index.html` for every path, otherwise a
+direct reload gives a 404. `src/main.js` becomes `createApp(App).use(router).mount('#app')`.
+
+The five views live in `src/views/`. `CatalogueVue.vue` receives the filter bar, the computed list
+and the grid moved out of `App.vue`. `ProduitDetailVue.vue` reads the parameter and finds the
+product:
+
+```js
+const produit = computed(() => {
+  const identifiant = Number(route.params.id)
+  return produits.find((element) => element.id === identifiant)
+})
+```
+
+`App.vue` shrinks to the promotional banner and lifecycle hooks of step 13, a navigation bar of
+`RouterLink` elements styled through the automatic `router-link-active` class, and `<RouterView />`.
+
+The cart state stays in `App.vue` at this step and is handed to the views through attributes placed
+on the router outlet:
+
+```html
+<RouterView :panier="panier" @ajouter="ajouterAuPanier" @retirer="retirerDuPanier" />
+```
+
+Every view then has to declare a `panier` prop, including `AccueilVue.vue` and `NonTrouveVue.vue`
+which barely use it, otherwise the attribute lands on their root element as raw HTML. That
+repetition is deliberate and is the problem step 15 removes.
+
+### Common mistake
+
+Comparing `route.params.id` with a number. A URL parameter is always a string, so `'3' === 3` is
+false and `find` returns `undefined` for every product. The fix is the explicit `Number()`
+conversion shown above. The other frequent mistake is declaring the catch all route before the
+specific ones, which makes it swallow every path.
+
+### Exercise
+
+Add a `/categorie/:nom` route showing only the products of one category, and link to it from the
+navigation bar for `audio`.
+
+Solution. In the router, before the catch all:
+
+```js
+{ path: '/categorie/:nom', name: 'categorie', component: CategorieVue }
+```
+
+In `src/views/CategorieVue.vue`, filter on the parameter, which needs no conversion since it is
+already a string:
+
+```js
+const route = useRoute()
+const liste = computed(() => produits.filter((p) => p.categorie === route.params.nom))
+```
+
+In the navigation bar, `<RouterLink :to="{ name: 'categorie', params: { nom: 'audio' } }">Audio
+</RouterLink>`. Since the component stays the same when moving from one category to another, the
+`computed` is what keeps the display correct: it depends on `route.params`, so it recomputes even
+though the view is not remounted.
