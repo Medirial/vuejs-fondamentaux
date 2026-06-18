@@ -1,5 +1,5 @@
 <script setup>
-import { ref, reactive, computed, watch } from 'vue'
+import { ref, reactive, computed, watch, onMounted, onUnmounted } from 'vue'
 import { produits } from './data/produits.js'
 import ProduitCarte from './components/ProduitCarte.vue'
 import PanierLigne from './components/PanierLigne.vue'
@@ -17,6 +17,17 @@ const panier = ref([])
 const recherche = ref('')
 const triSelectionne = ref('nom')
 const historiqueRecherches = ref([])
+
+const messages = [
+  'Livraison offerte des 50 EUR',
+  'Retours gratuits sous 30 jours',
+  'Paiement en 3 fois'
+]
+const messageIndex = ref(0)
+
+// Declare ici mais affecte dans onMounted : onUnmounted doit pouvoir le lire pour
+// arreter le minuteur, il faut donc que la variable vive dans la portee du setup.
+let intervalId = null
 
 // Un computed met son resultat en cache et ne le recalcule que si recherche ou
 // triSelectionne changent. Une simple fonction appelee dans le template referait tout
@@ -83,9 +94,42 @@ watch(
   },
   { deep: true }
 )
+
+// Le setup s'execute avant que le composant soit dans la page. onMounted attend ce
+// moment : c'est la que l'on peut toucher au DOM reel et lancer des effets durables.
+onMounted(() => {
+  document.title = nomBoutique
+
+  // JSON.parse leve si le contenu du stockage a ete corrompu a la main ou par une
+  // ancienne version de l'application. On protege donc le demarrage plutot que de
+  // laisser une exception empecher tout l'affichage.
+  const sauvegarde = localStorage.getItem('panier')
+  if (sauvegarde) {
+    try {
+      const donnees = JSON.parse(sauvegarde)
+      if (Array.isArray(donnees)) {
+        panier.value = donnees
+      }
+    } catch (erreur) {
+      console.warn('Panier sauvegarde illisible, on repart avec un panier vide.')
+    }
+  }
+
+  intervalId = setInterval(() => {
+    messageIndex.value = (messageIndex.value + 1) % messages.length
+  }, 4000)
+})
+
+// Sans ce nettoyage, le minuteur continuerait de tourner apres la disparition du
+// composant et tenterait d'ecrire dans un etat qui n'est plus affiche.
+onUnmounted(() => {
+  clearInterval(intervalId)
+})
 </script>
 
 <template>
+  <p class="bandeau">{{ messages[messageIndex] }}</p>
+
   <header class="entete">
     <h1>{{ nomBoutique }}</h1>
     <span class="badge-panier">Panier : {{ nombreArticles }} article(s)</span>
@@ -177,6 +221,15 @@ watch(
 </template>
 
 <style scoped>
+.bandeau {
+  background-color: #1f2a37;
+  color: #ffffff;
+  text-align: center;
+  padding: 0.4rem 1rem;
+  font-size: 0.85rem;
+  letter-spacing: 0.02em;
+}
+
 .entete {
   display: flex;
   align-items: center;
