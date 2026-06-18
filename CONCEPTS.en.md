@@ -1204,3 +1204,90 @@ try {
 
 An abort raises an error, so it lands in the existing `catch` and the local fallback applies without
 any further change. Clearing the timer in `finally` matters as much as clearing the loading flag.
+
+
+## 17 Extracting logic into a composable
+
+### The problem
+
+The detail view needs the products too, and after step 16 the products come from an API. Copying the
+three refs, the conversion function and the whole `chargerProduits` body from `CatalogueVue.vue`
+into `ProduitDetailVue.vue` would duplicate around forty lines, including the error handling and the
+fallback. Two copies drift: a fix to one of them is a bug that survives in the other.
+
+Moving the loading into the Pinia store is one option, but a store is for state shared across the
+application, whereas each view wants its own copy of a list it shares with nobody.
+
+### The idea
+
+A composable is a plain function whose name starts with `use`, which calls Composition API functions
+and returns reactive state. There is no special syntax and no registration: it works because `ref`,
+`computed` and lifecycle hooks can be called from any function that runs during a component setup.
+Each call creates its own refs, so two components using the same composable have separate state.
+
+### In this project
+
+`src/composables/useProduits.js` holds the loading logic from step 16. The mapping
+helper `versProduitInterne` stays module private, since it only makes sense for this API payload.
+The exported function creates the three refs, defines `chargerProduits` with the same
+`try`/`catch`/`finally` structure and the same local fallback, registers the hook itself and returns
+the state:
+
+```js
+onMounted(chargerProduits)
+return { produits, chargement, erreur, chargerProduits }
+```
+
+Registering `onMounted` inside the composable means the caller has nothing to trigger. It also
+imposes a rule: the composable has to be called at the top level of `<script setup>`, never inside a
+click handler, since a lifecycle hook can only attach to the component currently being set up.
+
+`src/views/CatalogueVue.vue` drops all of its loading code and keeps one line,
+`const { produits, chargement, erreur, chargerProduits } = useProduits()`. Its template is unchanged
+apart from a `Recharger les produits` button wired to `chargerProduits` and disabled while
+`chargement` is true. `src/views/ProduitDetailVue.vue` calls the same composable, finds its product
+in a computed over `produits.value` and `route.params.id`, shows a loading line first, then either
+the full card or the not found message. Everything built in the earlier steps is unchanged and
+`npm run build` still passes.
+
+### Common mistake
+
+Expecting a composable to share state between components. It does not: each call builds new refs,
+which is why both views fire their own request. When the state genuinely has to be shared, declare
+the refs at module level, outside the function, or use a store. The other mistake is calling the
+composable conditionally or inside an event handler, which leaves `onMounted` with no component to
+attach to and prints a warning.
+
+### Exercise
+
+Add a `rafraichirSi(secondes)` function to the composable that reloads only when the last successful
+load is older than the given delay.
+
+Solution. Keep a timestamp in the closure, set it on each success, and test it before reloading:
+
+```js
+export function useProduits() {
+  const produits = ref([])
+  const chargement = ref(true)
+  const erreur = ref(null)
+  let dernierChargement = 0
+
+  async function chargerProduits() {
+    ...
+    produits.value = donnees.map(versProduitInterne)
+    dernierChargement = Date.now()
+    ...
+  }
+
+  function rafraichirSi(secondes) {
+    if (Date.now() - dernierChargement > secondes * 1000) chargerProduits()
+  }
+
+  onMounted(chargerProduits)
+  return { produits, chargement, erreur, chargerProduits, rafraichirSi }
+}
+```
+
+`dernierChargement` is a plain variable, not a ref, because nothing displays it. Making everything
+reactive by reflex costs tracking for no benefit; a value only needs to be reactive when the
+interface depends on it.

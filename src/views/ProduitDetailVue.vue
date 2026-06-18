@@ -1,8 +1,8 @@
 <script setup>
 import { computed } from 'vue'
 import { useRoute, RouterLink } from 'vue-router'
-import { produits } from '../data/produits.js'
 import { usePanierStore } from '../stores/panier.js'
+import { useProduits } from '../composables/useProduits.js'
 
 // Cette vue est atteinte directement par son URL, sans passer par le catalogue. Avant
 // Pinia il aurait fallu que App.vue lui fasse descendre le panier ; ici elle se sert.
@@ -11,11 +11,15 @@ const storePanier = usePanierStore()
 const route = useRoute()
 const devise = 'EUR'
 
+// Deuxieme utilisation du composable, sans une ligne de fetch dupliquee. Chaque vue
+// declenche son propre appel : c'est la contrepartie d'un etat non partage.
+const { produits, chargement } = useProduits()
+
 // Un parametre d'URL est toujours une chaine : '3' n'est pas egal a 3 avec ===.
 // Number() fait la conversion, sinon le find ne trouverait jamais rien.
 const produit = computed(() => {
   const identifiant = Number(route.params.id)
-  return produits.find((element) => element.id === identifiant)
+  return produits.value.find((element) => element.id === identifiant)
 })
 </script>
 
@@ -23,7 +27,9 @@ const produit = computed(() => {
   <section class="fiche">
     <RouterLink class="retour" :to="{ name: 'catalogue' }">Retour au catalogue</RouterLink>
 
-    <div v-if="produit" class="detail">
+    <p v-if="chargement" class="chargement">Chargement du produit...</p>
+
+    <div v-else-if="produit" class="detail">
       <img :src="produit.image" :alt="produit.nom" />
 
       <div>
@@ -44,7 +50,7 @@ const produit = computed(() => {
     </div>
 
     <p v-else class="introuvable">
-      Aucun produit ne porte l'identifiant {{ route.params.id }}.
+      Produit introuvable : aucun article ne porte l'identifiant {{ route.params.id }}.
     </p>
   </section>
 </template>
@@ -108,6 +114,11 @@ button:disabled {
   opacity: 0.5;
   background-color: #94a3b8;
   border-color: #94a3b8;
+}
+
+.chargement {
+  color: #5b6b7b;
+  font-style: italic;
 }
 
 .introuvable {
