@@ -1350,3 +1350,90 @@ const reponse = await fetch('https://fakestoreapi.com/products?limit=6', {
 L'annulation fait rejeter la promesse avec une erreur nommee `AbortError`, qui tombe dans le
 `catch` existant et declenche donc le repli local sans traitement supplementaire. Le controleur
 peut aussi etre appele depuis `onUnmounted` pour abandonner un appel encore en vol.
+
+
+## 17 Extraire la logique dans un composable
+
+### Le probleme
+
+`ProduitDetailVue.vue` lit toujours le tableau local alors que `CatalogueVue.vue` charge les
+produits depuis l'API: les deux vues n'affichent plus les memes donnees. Copier dans la fiche les
+trois refs, la conversion, le chargement et le hook `onMounted` reglerait l'incoherence en creant
+une duplication de quarante lignes, avec deux endroits a corriger au prochain changement d'API.
+
+### Le principe
+
+Un composable est une fonction qui utilise les fonctions de la Composition API et renvoie un etat
+reactif. Ce n'est pas une syntaxe particuliere de Vue, seulement une fonction bien rangee dont le
+nom commence par `use`. Elle permet ce que le mecanisme de composants ne permet pas: partager de
+la logique sans partager de balisage.
+
+Un composable peut enregistrer lui-meme ses hooks de cycle de vie. La contrepartie est qu'il doit
+etre appele de facon synchrone a la racine de `<script setup>`, jamais dans un gestionnaire de
+clic ni apres un `await`, puisque Vue doit savoir a quel composant rattacher ces hooks. Chaque
+appel cree enfin ses propres refs: deux composants obtiennent deux etats distincts, ce qui
+distingue un composable d'un store.
+
+### Dans le projet
+
+`src/composables/useProduits.js` accueille la logique ecrite a l'etape 16:
+
+```js
+export function useProduits() {
+  const produits = ref([])
+  const chargement = ref(true)
+  const erreur = ref(null)
+
+  async function chargerProduits() { ... }
+
+  onMounted(chargerProduits)
+  return { produits, chargement, erreur, chargerProduits }
+}
+```
+
+`versProduitInterne` reste au niveau du module sans etre exportee, et le hook etant enregistre
+dans le composable, l'appelant n'a rien a declencher.
+
+`src/views/CatalogueVue.vue` perd tout son code de chargement au profit d'une seule
+ligne, `const { produits, chargement, erreur, chargerProduits } = useProduits()`, et son template
+ne change pas, hormis un bouton `Recharger les produits` branche sur `chargerProduits`.
+
+`src/views/ProduitDetailVue.vue` appelle a son tour `useProduits()`:
+
+```js
+const { produits, chargement } = useProduits()
+
+const produit = computed(() =>
+  produits.value.find((element) => element.id === Number(route.params.id))
+)
+```
+
+La vue affiche l'etat de chargement, puis la fiche ou le message `Produit introuvable`: la meme
+logique sert deux vues sans duplication. Store, router, composants et slots restent inchanges.
+
+### Piege courant
+
+Attendre d'un composable qu'il partage l'etat entre plusieurs composants. Chaque vue declenche ici
+son propre `fetch` et detient ses propres refs: modifier `produits` dans le catalogue ne change
+rien dans la fiche, et un etat reellement commun releve du store de l'etape 15. Second piege,
+appeler le composable dans un gestionnaire d'evenement: `onMounted` n'a alors plus de composant
+auquel se rattacher et Vue emet un avertissement.
+
+### Exercice
+
+Ecrire `useTitreDocument(titre)`, qui pose le titre de l'onglet au montage et restaure le
+precedent au demontage.
+
+Solution.
+
+```js
+export function useTitreDocument(titre) {
+  const ancienTitre = document.title
+
+  onMounted(() => { document.title = titre })
+  onUnmounted(() => { document.title = ancienTitre })
+}
+```
+
+L'ancien titre est capture a l'appel, donc avant toute modification, et la fermeture le conserve
+jusqu'au demontage. Ce composable ne renvoie rien: encapsuler un effet et son nettoyage suffit.
