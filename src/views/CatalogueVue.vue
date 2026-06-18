@@ -3,17 +3,11 @@ import { ref, reactive, computed, watch } from 'vue'
 import { produits } from '../data/produits.js'
 import ProduitCarte from '../components/ProduitCarte.vue'
 import SectionPanneau from '../components/SectionPanneau.vue'
+import { usePanierStore } from '../stores/panier.js'
 
-// Les filtres n'interessent que cette vue : leur etat reste ici, en local. Le panier,
-// lui, est encore dans App.vue et doit redescendre jusqu'ici, d'ou cette prop.
-defineProps({
-  panier: {
-    type: Array,
-    default: () => []
-  }
-})
-
-const emit = defineEmits(['ajouter'])
+// Les filtres n'interessent que cette vue, ils restent donc en etat local. Le panier
+// concerne toute l'application : il vient du store, sans prop ni emit intermediaire.
+const storePanier = usePanierStore()
 
 const preferences = reactive({
   afficherDescriptions: true,
@@ -101,19 +95,21 @@ watch(recherche, (nouvelle) => {
     </p>
 
     <div class="grille" :class="{ compacte: preferences.vueCompacte }">
-      <!-- La vue ne fait que relayer : la carte previent le catalogue, qui previent
-           App.vue. Deux relais pour un seul clic, c'est ce que Pinia reglera. -->
+      <!-- Une action du store est branchee telle quelle sur l'evenement : elle recoit
+           le produit emis. Le getter contient repond, lui, sur ce qui est deja au panier. -->
       <ProduitCarte
         v-for="produit in produitsAffiches"
         :key="produit.id"
         :produit="produit"
         :afficher-description="preferences.afficherDescriptions"
-        @ajouter="emit('ajouter', $event)"
+        :deja-au-panier="storePanier.contient(produit.id)"
+        @ajouter="storePanier.ajouter"
       />
     </div>
 
     <template #pied>
-      {{ produitsAffiches.length }} produit(s) affiche(s), {{ panier.length }} au panier
+      {{ produitsAffiches.length }} produit(s) affiche(s),
+      {{ storePanier.nombreArticles }} au panier
     </template>
   </SectionPanneau>
 </template>

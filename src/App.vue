@@ -1,13 +1,13 @@
 <script setup>
-import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
+import { ref, onMounted, onUnmounted } from 'vue'
 import { RouterLink, RouterView } from 'vue-router'
+import { usePanierStore } from './stores/panier.js'
 
 const nomBoutique = 'Boutique Vue'
 
-// Le panier reste ici parce qu'il concerne toutes les vues. On verra a l'etape suivante
-// que ce choix oblige a le faire descendre dans chaque vue, y compris celles qui n'en
-// ont aucun usage : c'est justement ce que Pinia viendra regler.
-const panier = ref([])
+// usePanierStore renvoie toujours la meme instance. N'importe quel composant peut
+// l'appeler et lira exactement le meme etat : plus rien a faire descendre par props.
+const storePanier = usePanierStore()
 
 const messages = [
   'Livraison offerte des 50 EUR',
@@ -17,38 +17,12 @@ const messages = [
 const messageIndex = ref(0)
 let intervalId = null
 
-const nombreArticles = computed(() => panier.value.length)
-
-function ajouterAuPanier(produit) {
-  panier.value.push(produit)
-}
-
-function retirerDuPanier(index) {
-  panier.value.splice(index, 1)
-}
-
-watch(
-  panier,
-  (nouveauPanier) => {
-    localStorage.setItem('panier', JSON.stringify(nouveauPanier))
-  },
-  { deep: true }
-)
-
 onMounted(() => {
   document.title = nomBoutique
 
-  const sauvegarde = localStorage.getItem('panier')
-  if (sauvegarde) {
-    try {
-      const donnees = JSON.parse(sauvegarde)
-      if (Array.isArray(donnees)) {
-        panier.value = donnees
-      }
-    } catch (erreur) {
-      console.warn('Panier sauvegarde illisible, on repart avec un panier vide.')
-    }
-  }
+  // La relecture du stockage est devenue une action du store. App.vue se contente de
+  // decider du moment ou elle a lieu, il ne connait plus le format des donnees.
+  storePanier.charger()
 
   intervalId = setInterval(() => {
     messageIndex.value = (messageIndex.value + 1) % messages.length
@@ -74,14 +48,11 @@ onUnmounted(() => {
       <RouterLink :to="{ name: 'panier' }">Panier</RouterLink>
     </nav>
 
-    <span class="badge-panier">Panier : {{ nombreArticles }} article(s)</span>
+    <span class="badge-panier">Panier : {{ storePanier.nombreArticles }} article(s)</span>
   </header>
 
   <main class="contenu">
-    <!-- Tout ce que l'on pose ici est transmis a la vue affichee, quelle qu'elle soit.
-         Pratique sur trois lignes, vite penible : chaque vue doit declarer panier meme
-         quand elle ne s'en sert pas. -->
-    <RouterView :panier="panier" @ajouter="ajouterAuPanier" @retirer="retirerDuPanier" />
+    <RouterView />
   </main>
 </template>
 

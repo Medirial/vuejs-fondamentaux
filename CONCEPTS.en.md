@@ -1039,3 +1039,81 @@ In the navigation bar, `<RouterLink :to="{ name: 'categorie', params: { nom: 'au
 </RouterLink>`. Since the component stays the same when moving from one category to another, the
 `computed` is what keeps the display correct: it depends on `route.params`, so it recomputes even
 though the view is not remounted.
+
+
+## 15 Global state with Pinia
+
+### The problem
+
+Step 14 ended with the cart owned by `App.vue` and pushed down to every view through attributes on
+`RouterView`. Two views actually use it, three declare it because otherwise the attribute would leak
+onto their root element. Adding one field to that shared state means editing the outlet, the props
+of five views, and the handlers in between. This is prop drilling, and it gets worse with every new
+screen.
+
+### The idea
+
+Pinia stores state outside the component tree. A store is declared once with `defineStore`, given a
+unique identifier, and retrieved from any component by calling its `use` function. Every call
+returns the same instance, so two views read exactly the same data with no wiring between them.
+
+A store has three parts. `state` is a function returning the data, so each application gets its own
+copy. `getters` are derived values, the equivalent of `computed`. `actions` are the only functions
+allowed to modify the state, which concentrates the write paths in one file.
+
+### In this project
+
+`src/stores/panier.js` defines the store. State holds `lignes: []`. Getters expose
+`nombreArticles`, `total` computed with `reduce`, and `contient`, which returns a function so it can
+take an argument:
+
+```js
+contient: (state) => (id) => state.lignes.some((ligne) => ligne.id === id)
+```
+
+That form is useful and comes with a caveat noted in the code: a getter returning a function is no
+longer cached. Actions are `ajouter`, `retirer`, `vider`, plus `sauvegarder` and `charger`. Every
+mutating action calls `sauvegarder` itself, so persistence follows the writes instead of being
+watched from outside, and the `deep` watcher of step 09 is deleted.
+
+`src/main.js` becomes `createApp(App).use(createPinia()).use(router).mount('#app')`. `App.vue` loses
+the `panier` ref, both handler functions, the persistence watcher and all attributes on the outlet,
+which is plain `<RouterView />` again. It keeps `usePanierStore()` for two things: calling
+`storePanier.charger()` in `onMounted` and showing `storePanier.nombreArticles` in the navigation
+badge.
+
+`CatalogueVue.vue` binds the action straight to the event, `@ajouter="storePanier.ajouter"`, and
+passes `:deja-au-panier="storePanier.contient(produit.id)"` so `ProduitCarte.vue` can disable its
+button and show `Deja au panier`. The card still receives everything through props and never touches
+the store, which keeps it reusable. `PanierVue.vue` reads `storePanier.lignes` and
+`storePanier.total` and adds a `Vider le panier` button.
+
+### Common mistake
+
+Destructuring the store, as in `const { lignes, total } = usePanierStore()`. The extracted values
+are plain copies and stop updating, exactly like destructuring a `reactive` object in step 05. Keep
+the store object and access it through it, or use `storeToRefs` when separate refs are really
+wanted. Actions are safe to destructure, since they are bound functions.
+
+### Exercise
+
+Add a quantity to each cart line instead of pushing the same product twice, without changing any
+component.
+
+Solution. Change the `ajouter` action and the `total` getter, and nothing else:
+
+```js
+total: (state) => state.lignes.reduce((somme, ligne) => somme + ligne.prix * ligne.quantite, 0)
+```
+
+```js
+ajouter(produit) {
+  const existante = this.lignes.find((ligne) => ligne.id === produit.id)
+  if (existante) existante.quantite += 1
+  else this.lignes.push({ ...produit, quantite: 1 })
+  this.sauvegarder()
+}
+```
+
+The views keep calling `storePanier.ajouter` with the same argument and reading `storePanier.total`
+the same way. Having a single write path is what makes a change of this kind local.

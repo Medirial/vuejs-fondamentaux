@@ -1,14 +1,8 @@
 <script setup>
 import { RouterLink } from 'vue-router'
 
-// Meme cette page, qui n'a rien a voir avec les achats, doit declarer le panier.
-// Repeter cela dans les cinq vues est exactement le probleme que Pinia va supprimer.
-defineProps({
-  panier: {
-    type: Array,
-    default: () => []
-  }
-})
+// Cette page n'a rien a voir avec les achats : depuis le passage au store, elle n'a
+// plus a declarer le panier juste parce que RouterView le transmettait a tout le monde.
 </script>
 
 <template>
