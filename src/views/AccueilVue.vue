@@ -1,15 +1,9 @@
 <script setup>
 import { RouterLink } from 'vue-router'
+import { usePanierStore } from '../stores/panier.js'
 
-// Cette vue ne se sert pas vraiment du panier, mais RouterView transmet l'attribut a
-// toutes les vues : sans cette declaration, panier finirait en attribut HTML sur la
-// balise racine. C'est le premier signe que cette facon de partager l'etat gene.
-defineProps({
-  panier: {
-    type: Array,
-    default: () => []
-  }
-})
+// Plus aucune prop a declarer : la vue va chercher elle-meme ce dont elle a besoin.
+const storePanier = usePanierStore()
 </script>
 
 <template>
@@ -22,7 +16,9 @@ defineProps({
       deux visites.
     </p>
 
-    <p class="rappel">Votre panier contient actuellement {{ panier.length }} article(s).</p>
+    <p class="rappel">
+      Votre panier contient actuellement {{ storePanier.nombreArticles }} article(s).
+    </p>
 
     <RouterLink class="lien-action" :to="{ name: 'catalogue' }">Voir le catalogue</RouterLink>
   </section>

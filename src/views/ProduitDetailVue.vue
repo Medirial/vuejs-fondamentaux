@@ -2,18 +2,12 @@
 import { computed } from 'vue'
 import { useRoute, RouterLink } from 'vue-router'
 import { produits } from '../data/produits.js'
+import { usePanierStore } from '../stores/panier.js'
 
-defineProps({
-  panier: {
-    type: Array,
-    default: () => []
-  }
-})
+// Cette vue est atteinte directement par son URL, sans passer par le catalogue. Avant
+// Pinia il aurait fallu que App.vue lui fasse descendre le panier ; ici elle se sert.
+const storePanier = usePanierStore()
 
-const emit = defineEmits(['ajouter'])
-
-// useRoute donne acces a la route affichee, donc a ses parametres. L'identifiant n'arrive
-// pas par une prop : il est dans l'URL, ce qui rend la fiche partageable par simple lien.
 const route = useRoute()
 const devise = 'EUR'
 
@@ -39,8 +33,12 @@ const produit = computed(() => {
         <p class="prix">{{ produit.prix.toFixed(2) }} {{ devise }}</p>
         <p class="stock">Stock restant : {{ produit.stock }}</p>
 
-        <button type="button" :disabled="produit.stock === 0" @click="emit('ajouter', produit)">
-          Ajouter au panier
+        <button
+          type="button"
+          :disabled="produit.stock === 0 || storePanier.contient(produit.id)"
+          @click="storePanier.ajouter(produit)"
+        >
+          {{ storePanier.contient(produit.id) ? 'Deja au panier' : 'Ajouter au panier' }}
         </button>
       </div>
     </div>

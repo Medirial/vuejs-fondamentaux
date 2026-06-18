@@ -1180,3 +1180,86 @@ const produitsCategorie = computed(() =>
 Le parametre etant ici une chaine, aucune conversion n'est necessaire. Le `computed` depend de
 `route.params`, qui est reactif: naviguer de `/categorie/audio` a `/categorie/ecrans` reutilise
 le composant et met la liste a jour, sans remontage.
+
+
+## 15 Etat global avec Pinia
+
+### Le probleme
+
+Le panier vit dans `App.vue` alors qu'il concerne toutes les vues. Le faire descendre oblige a
+poser des attributs sur `RouterView`, qui les transmet indistinctement a la vue affichee: chaque
+vue doit declarer une prop `panier`, y compris `NonTrouveVue` qui n'en fait rien. Les evenements
+doivent remonter par la meme chaine, chaque vue relayant `@ajouter` et `@retirer` sans y toucher.
+La logique de sauvegarde est encore ailleurs, dans un `watch`.
+
+### Le principe
+
+Un store est un conteneur d'etat partage, accessible directement par tout composant qui le
+demande, sans passer par la hierarchie. Pinia en propose un par module.
+
+`defineStore('identifiant', options)` renvoie une fonction, par convention nommee
+`useQuelqueChoseStore`, qui donne toujours la meme instance. Trois parties composent les options.
+`state` est une fonction qui renvoie l'objet d'etat, forme obligatoire pour que chaque application
+obtienne le sien. `getters` contient les valeurs derivees, equivalent des `computed`. `actions`
+regroupe les fonctions qui modifient l'etat, avec `this` pointant sur le store.
+
+Un getter peut renvoyer une fonction lorsqu'il a besoin d'un argument, mais Pinia ne met alors
+plus le resultat en cache.
+
+### Dans le projet
+
+`src/stores/panier.js` centralise tout:
+
+```js
+export const usePanierStore = defineStore('panier', {
+  state: () => ({ lignes: [] }),
+  getters: {
+    nombreArticles: (state) => state.lignes.length,
+    total: (state) => state.lignes.reduce((somme, ligne) => somme + ligne.prix, 0),
+    contient: (state) => (id) => state.lignes.some((ligne) => ligne.id === id)
+  },
+  actions: {
+    ajouter(produit) { this.lignes.push(produit); this.sauvegarder() },
+    retirer(index) { this.lignes.splice(index, 1); this.sauvegarder() },
+    vider() { this.lignes = []; this.sauvegarder() },
+    sauvegarder() { localStorage.setItem('panier', JSON.stringify(this.lignes)) },
+    charger() { ... }
+  }
+})
+```
+
+La persistance est appelee depuis les actions plutot que par un `watch`: le store devient le seul
+endroit ou le panier change, donc le seul a sauvegarder.
+
+`src/main.js` devient `createApp(App).use(createPinia()).use(router).mount('#app')`
+et `package.json` ajoute `pinia` en `^2.1.7`. `src/App.vue` perd la ref `panier`,
+les deux fonctions, le `watch` et tous les attributs de `RouterView`, qui redevient
+`<RouterView />`. Il appelle `storePanier.charger()` dans `onMounted` et affiche
+`storePanier.nombreArticles` dans le badge.
+
+`CatalogueVue.vue` branche `@ajouter="storePanier.ajouter"` et passe
+`:deja-au-panier="storePanier.contient(produit.id)"` a la carte, qui adapte son libelle.
+`PanierVue.vue` lit `storePanier.lignes` et `storePanier.total`, appelle `storePanier.retirer` et
+ajoute un bouton `Vider le panier`.
+
+### Piege courant
+
+Destructurer le store: `const { lignes, total } = usePanierStore()` extrait des valeurs figees et
+rompt la reactivite, exactement comme avec un objet `reactive`. Il faut soit garder
+`storePanier.lignes`, soit passer par `storeToRefs`. Les actions, elles, se destructurent sans
+probleme. Second piege, ecrire `state: { lignes: [] }` au lieu d'une fonction: toutes les
+instances partageraient alors le meme tableau.
+
+### Exercice
+
+Ajouter un getter `lignesTriees` classant le panier par prix decroissant, sans modifier l'etat.
+
+Solution.
+
+```js
+lignesTriees: (state) => [...state.lignes].sort((a, b) => b.prix - a.prix)
+```
+
+La copie par spread est indispensable pour la meme raison qu'a l'etape 08: `sort` trie sur place
+et modifierait `state.lignes`, ce qui reviendrait a muter l'etat depuis un getter. Le resultat est
+mis en cache et recalcule quand le tableau change, comme n'importe quelle valeur derivee.

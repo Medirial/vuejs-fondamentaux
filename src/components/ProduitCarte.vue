@@ -13,6 +13,12 @@ const props = defineProps({
   afficherDescription: {
     type: Boolean,
     default: true
+  },
+  // La carte ne consulte pas le store elle-meme : elle recoit la reponse deja calculee.
+  // Elle reste ainsi un composant d'affichage, reutilisable dans un ecran sans panier.
+  dejaAuPanier: {
+    type: Boolean,
+    default: false
   }
 })
 
@@ -57,9 +63,9 @@ const estIndisponible = computed(() => props.produit.stock === 0)
         type="button"
         class="bouton-ajouter"
         @click="emit('ajouter', props.produit)"
-        :disabled="estIndisponible"
+        :disabled="estIndisponible || dejaAuPanier"
       >
-        Ajouter au panier
+        {{ dejaAuPanier ? 'Deja au panier' : 'Ajouter au panier' }}
       </button>
     </div>
   </article>
